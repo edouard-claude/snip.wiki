@@ -20,7 +20,20 @@ AI coding agents burn tokens on verbose shell output that adds zero signal. snip
 ## Quick Start
 
 ```bash
+# Homebrew (macOS/Linux)
 brew install edouard-claude/tap/snip
+
+# Or with Go
+go install github.com/edouard-claude/snip/cmd/snip@latest
+
+# Or from source
+git clone https://github.com/edouard-claude/snip.git
+cd snip && make install
+```
+
+Then hook into your AI tool:
+
+```bash
 snip init
 # Done. Every shell command Claude runs now goes through snip.
 ```
@@ -29,12 +42,12 @@ snip init
 
 ```
 ┌─────────────┐     ┌─────────────────┐     ┌──────────────┐     ┌────────────┐
-│ Claude Code │────> │ snip intercept  │────>│ run command  │────>│   filter   │
-│ runs `git`  │     │ match filter    │     │ capture I/O  │     │  pipeline  │
+│ Claude Code │────>│ snip intercept  │────>│ run command  │────>│   filter   │
+│  runs git   │     │  match filter   │     │  capture I/O │     │  pipeline  │
 └─────────────┘     └─────────────────┘     └──────────────┘     └─────┬──────┘
                                                                        │
                     ┌─────────────────┐     ┌──────────────┐           │
-                    │  Claude Code    │<────│ track savings│<──────────┘
-                    │  sees filtered  │     │ in SQLite    │
+                    │   Claude Code   │<────│ track savings│<──────────┘
+                    │  sees filtered  │     │  in SQLite   │
                     └─────────────────┘     └──────────────┘
 ```
