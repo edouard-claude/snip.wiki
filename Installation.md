@@ -44,6 +44,33 @@ curl -Lo snip.tar.gz https://github.com/edouard-claude/snip/releases/latest/down
 tar xzf snip.tar.gz && sudo mv snip /usr/local/bin/
 ```
 
+### Windows (x86_64)
+
+1. Download the latest `.zip` from [Releases](https://github.com/edouard-claude/snip/releases) — look for `snip_*_windows_amd64.zip`
+2. Extract `snip.exe` from the archive
+3. Move it to a directory in your `PATH` (e.g., `C:\Users\<you>\bin\`)
+
+Or via PowerShell:
+
+```powershell
+$version = (Invoke-RestMethod "https://api.github.com/repos/edouard-claude/snip/releases/latest").tag_name -replace 'v',''
+Invoke-WebRequest "https://github.com/edouard-claude/snip/releases/latest/download/snip_${version}_windows_amd64.zip" -OutFile snip.zip
+Expand-Archive snip.zip -DestinationPath .
+Move-Item snip.exe "$env:USERPROFILE\bin\snip.exe"
+```
+
+### Windows (ARM64)
+
+Same steps as above, using `snip_*_windows_arm64.zip` instead.
+
+## With Go
+
+```bash
+go install github.com/edouard-claude/snip/cmd/snip@latest
+```
+
+This works on any platform with Go 1.24+ installed. The binary is placed in `$GOPATH/bin` (or `$HOME/go/bin`).
+
 ## From source
 
 ```bash
