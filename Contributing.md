@@ -12,7 +12,7 @@ make lint         # go vet + golangci-lint
 make install      # install to $GOPATH/bin
 ```
 
-Requirements: Go 1.24+, golangci-lint
+Requirements: Go 1.25+, golangci-lint
 
 ## Adding a filter
 

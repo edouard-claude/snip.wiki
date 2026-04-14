@@ -69,7 +69,7 @@ Same steps as above, using `snip_*_windows_arm64.zip` instead.
 go install github.com/edouard-claude/snip/cmd/snip@latest
 ```
 
-This works on any platform with Go 1.24+ installed. The binary is placed in `$GOPATH/bin` (or `$HOME/go/bin`).
+This works on any platform with Go 1.25+ installed. The binary is placed in `$GOPATH/bin` (or `$HOME/go/bin`).
 
 ## From source
 
@@ -84,7 +84,7 @@ git clone https://github.com/edouard-claude/snip.git
 cd snip && make install
 ```
 
-**Requirements:** Go 1.24+
+**Requirements:** Go 1.25+
 
 ## Verify installation
 

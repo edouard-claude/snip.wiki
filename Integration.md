@@ -25,7 +25,7 @@ Cursor supports hooks since v1.7 via `~/.cursor/hooks.json`:
   "version": 1,
   "hooks": {
     "beforeShellExecution": [
-      { "command": "~/.claude/hooks/snip-rewrite.sh" }
+      { "command": "snip hook" }
     ]
   }
 }
@@ -56,13 +56,14 @@ snip gain
 
 ## How the hook works
 
-When `snip init` runs, it creates a hook script at `~/.claude/hooks/snip-rewrite.sh` and registers it as a `PreToolUse` hook in Claude Code's settings.
+When `snip init` runs, it registers `snip hook` as a `PreToolUse` hook in Claude Code's `settings.json`. No bash script, no `jq` dependency -- everything is handled natively in Go.
 
 The hook intercepts every `Bash` tool call and:
 
-1. Extracts the command from Claude's tool input
-2. Checks if snip has a matching filter
-3. If yes: replaces the command with `snip <command>`
-4. If no: passes the command through unchanged
+1. Reads the JSON payload from stdin
+2. Extracts the command from Claude's tool input
+3. Checks if the base command has a matching filter in the YAML registry
+4. If yes: rewrites the command to route through `snip`
+5. If no: produces no output (command passes through unchanged)
 
-The replacement is transparent to Claude Code — it sees the filtered output as if the original command produced it. Exit codes are always preserved.
+The replacement is transparent to Claude Code -- it sees the filtered output as if the original command produced it. Exit codes are always preserved. On any error, the hook exits 0 (graceful degradation).

@@ -4,7 +4,7 @@ Filters are declarative YAML files. The binary is the engine, filters are data â
 
 ## Built-in filters
 
-snip ships with 5 built-in filters embedded in the binary:
+snip ships with 22 built-in filters embedded in the binary:
 
 | Filter | Command | What it does |
 |--------|---------|-------------|
@@ -13,6 +13,23 @@ snip ships with 5 built-in filters embedded in the binary:
 | `git-log` | `git log` | One-line per commit: hash + message + author + date |
 | `go-test` | `go test` | Pass/fail summary with failure details |
 | `cargo-test` | `cargo test` | Pass/fail summary with failure details |
+| `rspec` | `rspec` | Pass/fail summary for Ruby RSpec |
+| `rails-routes` | `rails routes` | Filtered Rails routes output |
+| `rails-migrate` | `rails db:migrate` | Filtered Rails migration output |
+| `bundle-install` | `bundle install` | Filtered Bundler output |
+| `npm-install` | `npm` | Basic npm output filtering |
+| `npx` | `npx` | Basic npx output filtering |
+| `yarn-install` | `yarn` | Basic yarn output filtering |
+| `pnpm-install` | `pnpm` | Basic pnpm output filtering |
+| `docker-build` | `docker` | Basic docker output filtering |
+| `kubectl-get` | `kubectl` | Basic kubectl output filtering |
+| `make` | `make` | Basic make output filtering |
+| `pip-install` | `pip` | Basic pip output filtering |
+| `pytest` | `pytest` | Basic pytest output filtering |
+| `jest` | `jest` | Basic jest output filtering |
+| `tsc` | `tsc` | Basic tsc output filtering |
+| `eslint` | `eslint` | Basic eslint output filtering |
+| `rustc` | `rustc` | Basic rustc output filtering |
 
 ### Savings by command
 
