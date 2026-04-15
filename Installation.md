@@ -1,10 +1,20 @@
 # Installation
 
-## Homebrew (recommended)
+## Quick install (recommended)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/edouard-claude/snip/master/install.sh | sh
+```
+
+This auto-detects your OS and architecture, downloads the latest release, and installs to `/usr/local/bin`.
+
+## Homebrew
 
 ```bash
 brew install edouard-claude/tap/snip
 ```
+
+> Homebrew core submission is pending. For now, use the tap above.
 
 Updates:
 
@@ -46,7 +56,7 @@ tar xzf snip.tar.gz && sudo mv snip /usr/local/bin/
 
 ### Windows (x86_64)
 
-1. Download the latest `.zip` from [Releases](https://github.com/edouard-claude/snip/releases) — look for `snip_*_windows_amd64.zip`
+1. Download the latest `.zip` from [Releases](https://github.com/edouard-claude/snip/releases) - look for `snip_*_windows_amd64.zip`
 2. Extract `snip.exe` from the archive
 3. Move it to a directory in your `PATH` (e.g., `C:\Users\<you>\bin\`)
 

@@ -1,6 +1,6 @@
 # Filter DSL Reference
 
-snip provides 16 built-in pipeline actions. Actions execute in order — the output of one feeds into the next.
+snip provides **19 built-in pipeline actions**. Actions execute in order - the output of one feeds into the next.
 
 ## Line filtering
 
@@ -29,6 +29,7 @@ Truncate each line to a maximum character length.
 ```yaml
 - action: "truncate_lines"
   max: 120
+  ellipsis: "..."    # default: "..."
 ```
 
 ### `strip_ansi`
@@ -41,11 +42,12 @@ Remove ANSI escape codes (colors, formatting).
 
 ### `head`
 
-Keep the first N lines.
+Keep the first N lines. Appends an overflow message if truncated.
 
 ```yaml
 - action: "head"
-  count: 50
+  n: 50
+  overflow_msg: "+N more lines"    # optional custom message
 ```
 
 ### `tail`
@@ -54,7 +56,7 @@ Keep the last N lines.
 
 ```yaml
 - action: "tail"
-  count: 20
+  n: 20
 ```
 
 ## Grouping and deduplication
@@ -67,17 +69,20 @@ Group lines by a regex capture group.
 - action: "group_by"
   pattern: "^(.{2})"
   format: "{{.Key}} ({{.Count}} files)"
+  top: 10    # optional: limit to top N groups
 ```
 
-Template variables: `.Key` (capture group value), `.Count` (number of matches), `.Lines` (matched lines).
+Template variables: `.Key` (capture group value), `.Count` (number of matches).
 
 ### `dedup`
 
-Deduplicate lines. Optional normalization pattern for fuzzy dedup.
+Deduplicate lines. Optional normalization patterns for fuzzy dedup.
 
 ```yaml
 - action: "dedup"
-  normalize: "\\d+"    # treat all numbers as identical
+  normalize:
+    - "\\d+"           # treat all numbers as identical
+  top: 20              # optional: limit to top N unique lines
 ```
 
 ## JSON processing
@@ -89,6 +94,7 @@ Extract specific fields from JSON objects.
 ```yaml
 - action: "json_extract"
   fields: ["name", "status", "duration"]
+  format: "{{.name}} - {{.status}}"    # optional Go template
 ```
 
 ### `json_schema`
@@ -114,13 +120,15 @@ Process newline-delimited JSON (one JSON object per line).
 
 ### `regex_extract`
 
-Extract named or indexed regex capture groups.
+Extract regex capture groups with optional format string.
 
 ```yaml
 - action: "regex_extract"
   pattern: "^(\\w+)\\s+(\\d+)\\s+(.*)"
-  template: "{{.1}}: {{.3}} ({{.2}})"
+  format: "$1: $3 ($2)"
 ```
+
+Format uses `$0` for full match, `$1`, `$2`, etc. for capture groups.
 
 ### `state_machine`
 
@@ -128,19 +136,20 @@ Multi-state line processing with transitions.
 
 ```yaml
 - action: "state_machine"
-  initial: "scanning"
   states:
-    scanning:
-      - pattern: "^FAIL"
-        transition: "capturing"
-        emit: true
+    start:
+      until: "^FAIL"
+      keep: "^(ok|FAIL)"
+      next: "capturing"
     capturing:
-      - pattern: "^ok|^FAIL"
-        transition: "scanning"
-        emit: true
-      - pattern: ".*"
-        emit: true
+      until: "^ok"
+      next: "start"
 ```
+
+Each state has:
+- `until`: Regex that triggers transition to `next` state (transition line is skipped)
+- `keep`: Regex filter for lines in this state (if omitted, all lines are kept)
+- `next`: State to transition to
 
 ## Aggregation and formatting
 
@@ -153,7 +162,7 @@ Count occurrences of patterns.
   patterns:
     passed: "^ok"
     failed: "^FAIL"
-  template: "{{.passed}} passed, {{.failed}} failed"
+  format: "{{.passed}} passed, {{.failed}} failed"
 ```
 
 ### `format_template`
@@ -165,7 +174,7 @@ Apply a Go template to the accumulated output.
   template: "{{.count}} items:\n{{.lines}}"
 ```
 
-Template variables: `.count` (line count), `.lines` (all lines joined), `.line_list` (lines as array).
+Template variables: `.count` (line count), `.lines` (all lines joined by newline), `.groups` (from group_by), `.stats` (from aggregate).
 
 ### `compact_path`
 
@@ -175,6 +184,48 @@ Shorten file paths by stripping common prefixes (`src/`, `lib/`, `internal/`, `p
 - action: "compact_path"
 ```
 
+## Text replacement
+
+### `replace`
+
+Regex find and replace on each line.
+
+```yaml
+- action: "replace"
+  pattern: "\\s{2,}"
+  replacement: " "
+```
+
+Uses Go's `regexp.ReplaceAllString`. The `replacement` string supports backreferences (`$1`, `$2`, etc.).
+
+## Conditional actions
+
+### `match_output`
+
+If the full output matches a pattern, replace it with a short message. Useful for collapsing success output to a single word.
+
+```yaml
+- action: "match_output"
+  pattern: "^\\s*$"
+  message: "ok"
+  unless: "error|FAIL"    # optional: skip replacement if this matches
+```
+
+- `pattern`: If this matches the joined output, replace with `message`
+- `message`: Replacement text (default: `"ok"`)
+- `unless`: If this matches, pass through unchanged (takes priority over `pattern`)
+
+### `on_empty`
+
+Return a message if the pipeline output is empty (all lines are blank or whitespace).
+
+```yaml
+- action: "on_empty"
+  message: "ok"
+```
+
+Useful for commands like `git add` that produce no output on success.
+
 ## Error handling
 
 Each filter has an `on_error` field:
@@ -183,3 +234,27 @@ Each filter has an `on_error` field:
 - `fail`: Propagate the error
 
 Filters should always prefer `passthrough` to ensure graceful degradation.
+
+## Inline tests
+
+Filters can include inline test cases that are run with `snip verify`:
+
+```yaml
+tests:
+  - name: "empty input returns ok"
+    input: ""
+    expected: |
+      ok
+  - name: "error passthrough"
+    input: |
+      fatal: not a git repository
+    expected: |
+      fatal: not a git repository
+```
+
+Run all tests:
+
+```bash
+snip verify                    # run all filter tests
+snip verify --require-all      # fail if any filter has no tests
+```

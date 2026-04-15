@@ -11,9 +11,16 @@ db_path = "~/.local/share/snip/tracking.db"
 [display]
 color = true
 emoji = true
+quiet_no_filter = false   # suppress "no filter" stderr messages
 
 [filters]
 dir = "~/.config/snip/filters"
+
+# dir also accepts an array for multiple directories:
+# dir = ["~/.config/snip/filters", "${env.PWD}/.snip"]
+
+[filters.enable]
+# git-diff = false         # disable a specific built-in filter
 
 [tee]
 enabled = true
@@ -48,14 +55,30 @@ snip config
 |-----|------|---------|-------------|
 | `color` | bool | `true` | Enable colored output (auto-detected via TTY) |
 | `emoji` | bool | `true` | Enable emoji in output |
+| `quiet_no_filter` | bool | `false` | Suppress "no filter" messages on stderr |
 
 ### `[filters]`
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `dir` | string | `~/.config/snip/filters` | Directory for custom user filters |
+| `dir` | string or array | `~/.config/snip/filters` | Directory (or directories) for custom user filters |
+| `enable.<name>` | bool | `true` | Enable/disable individual filters by name |
 
 User filters in this directory take priority over built-in ones. If a user filter has the same `name` as a built-in filter, the user filter wins.
+
+When `dir` is an array, later directories take priority over earlier ones:
+
+```toml
+[filters]
+dir = [
+    "~/.config/snip/filters",
+    "${env.PWD}/.snip",
+]
+```
+
+### Environment variable expansion
+
+All path values support `${env.VAR}` syntax to reference environment variables. Tilde expansion (`~/`) is also supported.
 
 ### `[tee]`
 

@@ -1,14 +1,27 @@
 # Integration
 
+snip integrates with every major AI coding assistant. One binary, universal compatibility.
+
+| Tool | Install | Method |
+|------|---------|--------|
+| **Claude Code** | `snip init` | PreToolUse hook (native) |
+| **Cursor** | `snip init --agent cursor` | beforeShellExecution hook (native) |
+| **Codex (OpenAI)** | `snip init --agent codex` | AGENTS.md prompt injection |
+| **Windsurf** | `snip init --agent windsurf` | .windsurfrules prompt injection |
+| **Cline / Roo Code** | `snip init --agent cline` | .clinerules prompt injection |
+| **OpenCode** | [opencode-snip](https://github.com/VincentHardouin/opencode-snip) plugin | tool.execute.before hook |
+| **OpenClaw** | `openclaw plugins install openclaw-snip` | plugin |
+| **Copilot / Gemini / Aider** | shell aliases | prefix commands with snip |
+
 ## Claude Code
 
 ```bash
 snip init
 ```
 
-This installs a `PreToolUse` hook that transparently rewrites supported commands. Claude Code never sees the substitution — it receives compressed output as if the original command produced it.
+This installs a `PreToolUse` hook that transparently rewrites supported commands. Claude Code never sees the substitution - it receives compressed output as if the original command produced it.
 
-**Supported commands:** `git`, `go`, `cargo`, `npm`, `npx`, `yarn`, `pnpm`, `docker`, `kubectl`, `make`, `pip`, `pytest`, `jest`, `tsc`, `eslint`, `rustc`.
+**Supported commands:** 126 filters covering git, go, cargo, npm, yarn, pnpm, docker, kubectl, terraform, aws, gh, and 80+ more tools.
 
 To remove:
 
@@ -18,22 +31,58 @@ snip init --uninstall
 
 ## Cursor
 
-Cursor supports hooks since v1.7 via `~/.cursor/hooks.json`:
+```bash
+snip init --agent cursor
+```
+
+This patches `~/.cursor/hooks.json` with a `beforeShellExecution` hook. Works the same way as Claude Code.
+
+To remove:
+
+```bash
+snip init --agent cursor --uninstall
+```
+
+## Codex / Windsurf / Cline
+
+```bash
+snip init --agent codex      # creates AGENTS.md in current directory
+snip init --agent windsurf   # creates .windsurfrules
+snip init --agent cline      # creates .clinerules
+```
+
+These agents use prompt injection: a markdown file instructs the LLM to prefix shell commands with snip. Project-scoped (created in the current directory).
+
+To remove:
+
+```bash
+snip init --agent codex --uninstall
+snip init --agent windsurf --uninstall
+snip init --agent cline --uninstall
+```
+
+## OpenCode
+
+Install the [opencode-snip](https://github.com/VincentHardouin/opencode-snip) plugin by adding it to your OpenCode config (`~/.config/opencode/opencode.json`):
 
 ```json
 {
-  "version": 1,
-  "hooks": {
-    "beforeShellExecution": [
-      { "command": "snip hook" }
-    ]
-  }
+  "$schema": "https://opencode.ai/config.json",
+  "plugin": ["opencode-snip@latest"]
 }
 ```
 
-## Aider / Windsurf / Other Tools
+The plugin uses the `tool.execute.before` hook to automatically prefix all commands with `snip`.
 
-Use shell aliases:
+## OpenClaw
+
+```bash
+openclaw plugins install openclaw-snip
+```
+
+## Copilot / Gemini / Aider
+
+Use shell aliases to route commands through snip:
 
 ```bash
 # Add to ~/.bashrc or ~/.zshrc
@@ -56,14 +105,14 @@ snip gain
 
 ## How the hook works
 
-When `snip init` runs, it registers `snip hook` as a `PreToolUse` hook in Claude Code's `settings.json`. No bash script, no `jq` dependency -- everything is handled natively in Go.
+When `snip init` runs, it registers `snip hook` as a `PreToolUse` hook in Claude Code's `settings.json` (or the equivalent for other agents). No bash script, no `jq` dependency - everything is handled natively in Go.
 
 The hook intercepts every `Bash` tool call and:
 
 1. Reads the JSON payload from stdin
-2. Extracts the command from Claude's tool input
+2. Extracts the command from the agent's tool input
 3. Checks if the base command has a matching filter in the YAML registry
 4. If yes: rewrites the command to route through `snip`
 5. If no: produces no output (command passes through unchanged)
 
-The replacement is transparent to Claude Code -- it sees the filtered output as if the original command produced it. Exit codes are always preserved. On any error, the hook exits 0 (graceful degradation).
+The replacement is transparent to the agent - it sees the filtered output as if the original command produced it. Exit codes are always preserved. On any error, the hook exits 0 (graceful degradation).

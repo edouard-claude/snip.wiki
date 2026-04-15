@@ -1,35 +1,33 @@
 # Filters
 
-Filters are declarative YAML files. The binary is the engine, filters are data — the two evolve independently. Anyone can contribute a filter without knowing Go.
+Filters are declarative YAML files. The binary is the engine, filters are data - the two evolve independently. Anyone can contribute a filter without knowing Go.
 
 ## Built-in filters
 
-snip ships with 22 built-in filters embedded in the binary:
+snip ships with **126 built-in filters** embedded in the binary, covering all major developer tools:
 
-| Filter | Command | What it does |
-|--------|---------|-------------|
-| `git-status` | `git status` | Categorized status with file counts |
-| `git-diff` | `git diff` | Stat summary, truncated to 30 files |
-| `git-log` | `git log` | One-line per commit: hash + message + author + date |
-| `go-test` | `go test` | Pass/fail summary with failure details |
-| `cargo-test` | `cargo test` | Pass/fail summary with failure details |
-| `rspec` | `rspec` | Pass/fail summary for Ruby RSpec |
-| `rails-routes` | `rails routes` | Filtered Rails routes output |
-| `rails-migrate` | `rails db:migrate` | Filtered Rails migration output |
-| `bundle-install` | `bundle install` | Filtered Bundler output |
-| `npm-install` | `npm` | Basic npm output filtering |
-| `npx` | `npx` | Basic npx output filtering |
-| `yarn-install` | `yarn` | Basic yarn output filtering |
-| `pnpm-install` | `pnpm` | Basic pnpm output filtering |
-| `docker-build` | `docker` | Basic docker output filtering |
-| `kubectl-get` | `kubectl` | Basic kubectl output filtering |
-| `make` | `make` | Basic make output filtering |
-| `pip-install` | `pip` | Basic pip output filtering |
-| `pytest` | `pytest` | Basic pytest output filtering |
-| `jest` | `jest` | Basic jest output filtering |
-| `tsc` | `tsc` | Basic tsc output filtering |
-| `eslint` | `eslint` | Basic eslint output filtering |
-| `rustc` | `rustc` | Basic rustc output filtering |
+| Category | Count | Filters |
+|----------|------:|---------|
+| **Git** | 12 | status, log, diff, show, add, commit, push, pull, branch, fetch, stash, worktree |
+| **GitHub CLI** | 3 | gh pr, gh issue, gh run |
+| **Go** | 4 | go test, go build, go vet, golangci-lint |
+| **Rust** | 7 | cargo test/build/check/clippy/install/nextest, rustc |
+| **Python** | 8 | pytest, ruff, mypy, basedpyright, ty, pip, poetry, uv |
+| **JavaScript/TypeScript** | 17 | jest, vitest, eslint, tsc, biome, oxlint, prettier, next, playwright, nx, turbo, npm, npx, yarn, pnpm, prisma |
+| **Ruby** | 6 | rspec, rubocop, rake, bundle, rails migrate, rails routes |
+| **.NET** | 3 | dotnet build/test/format |
+| **Docker/K8s** | 7 | docker build/ps/images/logs/compose, kubectl get/logs |
+| **Cloud/Infra** | 6 | terraform, tofu, helm, ansible-playbook, gcloud, aws |
+| **Build tools** | 12 | make, gcc, g++, gradle, mvn, swift, xcodebuild, just, task, pio, trunk, mise |
+| **Files/Search** | 7 | ls, find, grep, rg, diff, wc, tree |
+| **Linting** | 5 | shellcheck, hadolint, markdownlint, yamllint, pre-commit |
+| **Package managers** | 4 | brew, composer, poetry, uv |
+| **System/Network** | 14 | curl, wget, psql, jq, ping, ssh, rsync, df, du, ps, systemctl, iptables, stat, fail2ban |
+| **Other** | 11 | jira, jj, yadm, gt, ollama, sops, skopeo, shopify, quarto, liquibase, spring-boot |
+
+Run `snip discover` to see which of your commands already have filters.
+
+Use `snip verify` to run inline tests across all filters and confirm they produce expected output.
 
 ### Savings by command
 
@@ -76,6 +74,14 @@ pipeline:
     template: "{{.count}} commits:\n{{.lines}}"
 
 on_error: "passthrough"
+
+tests:
+  - name: "basic output"
+    input: |
+      abc1234 fix: something (2 hours ago) <dev>
+    expected: |
+      1 commits:
+      abc1234 fix: something (2 hours ago) <dev>
 ```
 
 ### Sections
@@ -87,14 +93,17 @@ on_error: "passthrough"
 | `description` | no | Human-readable description |
 | `match` | yes | When this filter applies |
 | `inject` | no | Arguments to inject before execution |
+| `streams` | no | Which streams to filter: `stdout`, `stderr` (default: `["stdout"]`) |
 | `pipeline` | yes | Ordered list of filter actions |
 | `on_error` | no | Error behavior: `passthrough` (default) or `fail` |
+| `tests` | no | Inline test cases (run with `snip verify`) |
 
 ### Match rules
 
 - `command`: The base command (e.g., `git`, `go`)
 - `subcommand`: The subcommand (e.g., `log`, `test`)
 - `exclude_flags`: Skip this filter if any of these flags are present
+- `require_flags`: Only apply if all of these flags are present
 
 ### Inject rules
 
