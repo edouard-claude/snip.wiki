@@ -38,6 +38,7 @@ Use `snip verify` to run inline tests across all filters and confirm they produc
 | `git log` | 371 tokens | 53 tokens | **85.7%** |
 | `git status` | 112 tokens | 16 tokens | **85.7%** |
 | `git diff` | 355 tokens | 66 tokens | **81.4%** |
+| `ls -laR` | 482 tokens | 242 tokens | **49.8%** |
 
 ## Custom filters
 

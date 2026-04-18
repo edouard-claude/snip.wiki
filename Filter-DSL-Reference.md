@@ -70,9 +70,12 @@ Group lines by a regex capture group.
   pattern: "^(.{2})"
   format: "{{.Key}} ({{.Count}} files)"
   top: 10    # optional: limit to top N groups
+  append: true    # optional: keep original lines, add groups at the end
 ```
 
 Template variables: `.Key` (capture group value), `.Count` (number of matches).
+
+By default, `group_by` replaces the input lines with the group summary. Set `append: true` to keep the original lines and append the summary at the end (useful for adding a footer like an extension breakdown).
 
 ### `dedup`
 
@@ -163,7 +166,10 @@ Count occurrences of patterns.
     passed: "^ok"
     failed: "^FAIL"
   format: "{{.passed}} passed, {{.failed}} failed"
+  append: true    # optional: keep original lines, add counts at the end
 ```
+
+By default, `aggregate` replaces the input lines with the count summary. Set `append: true` to keep the original lines and append the summary at the end.
 
 ### `format_template`
 
