@@ -4,7 +4,7 @@ Filters are declarative YAML files. The binary is the engine, filters are data -
 
 ## Built-in filters
 
-snip ships with **126 built-in filters** embedded in the binary, covering all major developer tools:
+snip ships with **127 built-in filters** embedded in the binary, covering all major developer tools:
 
 | Category | Count | Filters |
 |----------|------:|---------|
@@ -18,7 +18,7 @@ snip ships with **126 built-in filters** embedded in the binary, covering all ma
 | **.NET** | 3 | dotnet build/test/format |
 | **Docker/K8s** | 7 | docker build/ps/images/logs/compose, kubectl get/logs |
 | **Cloud/Infra** | 6 | terraform, tofu, helm, ansible-playbook, gcloud, aws |
-| **Build tools** | 12 | make, gcc, g++, gradle, mvn, swift, xcodebuild, just, task, pio, trunk, mise |
+| **Build tools** | 13 | make, gcc, g++, gradle, gradlew, mvn, swift, xcodebuild, just, task, pio, trunk, mise |
 | **Files/Search** | 7 | ls, find, grep, rg, diff, wc, tree |
 | **Linting** | 5 | shellcheck, hadolint, markdownlint, yamllint, pre-commit |
 | **Package managers** | 4 | brew, composer, poetry, uv |

@@ -21,7 +21,7 @@ snip init
 
 This installs a `PreToolUse` hook that transparently rewrites supported commands. Claude Code never sees the substitution - it receives compressed output as if the original command produced it.
 
-**Supported commands:** 126 filters covering git, go, cargo, npm, yarn, pnpm, docker, kubectl, terraform, aws, gh, and 80+ more tools.
+**Supported commands:** 127 filters covering git, go, cargo, npm, yarn, pnpm, docker, kubectl, terraform, aws, gh, and 80+ more tools.
 
 To remove:
 

@@ -16,7 +16,7 @@ Requirements: Go 1.25+, golangci-lint
 
 ## Adding a filter
 
-The easiest way to contribute - no Go knowledge required. snip already has 126 filters, but there are always more tools to cover.
+The easiest way to contribute - no Go knowledge required. snip already has 127 filters, but there are always more tools to cover.
 
 1. Create a YAML file in `filters/`:
 
