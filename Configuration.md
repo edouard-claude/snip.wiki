@@ -7,6 +7,7 @@ Optional TOML config at `~/.config/snip/config.toml`:
 ```toml
 [tracking]
 db_path = "~/.local/share/snip/tracking.db"
+# track_unfiltered = true   # record commands that have no filter (see `snip gain --unfiltered`)
 
 [display]
 color = true
@@ -48,6 +49,7 @@ snip config
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `db_path` | string | `~/.local/share/snip/tracking.db` | Path to SQLite tracking database |
+| `track_unfiltered` | bool | `false` | Record commands that ran with no matching filter (base command + invocation only, never output bytes), with 14-day retention. View with `snip gain --unfiltered`. Opt-in; inert on lite builds |
 
 ### `[display]`
 

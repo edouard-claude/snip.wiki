@@ -133,6 +133,19 @@ snip go test ./...
 snip gain
 ```
 
+### Transparent runner prefixes
+
+When you run a wrapped command directly, snip detects transparent runner prefixes and filters the **inner** command:
+
+```bash
+snip uv run pytest      # applies the pytest filter, runs the full `uv run pytest`
+snip poetry run mypy .  # applies the mypy filter
+```
+
+Built-in prefixes: `uv run`, `poetry run`, `pdm run`, `pipenv run`, `rye run`, `hatch run` (plus any you configure). snip locates the inner command (e.g. `pytest`), applies its filter, and still executes the complete wrapper. Savings are recorded in `snip gain`.
+
+This only triggers when the runner itself has no direct filter, and it fails closed: if the inner command is unknown, the command passes through unfiltered.
+
 ## How the hook works
 
 When `snip init` runs, it registers `snip hook` as a `PreToolUse` hook in Claude Code's `settings.json` (or the equivalent for other agents). No bash script, no `jq` dependency - everything is handled natively in Go.

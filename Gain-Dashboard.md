@@ -73,6 +73,33 @@ snip gain --top 10          # top N commands by tokens saved (default: 10)
 
 Ranks commands by total tokens saved. The **Impact** bar shows each command's savings relative to the top command.
 
+## Unfiltered commands
+
+```bash
+snip gain --unfiltered 10   # most frequent commands with no matching filter (default: 10)
+```
+
+Surfaces filter-coverage gaps: commands you run often that pass through snip with **no matching filter at all**. Ranked by run count (descending), it tells you where writing a new filter would pay off most.
+
+```
+  Unfiltered commands by frequency
+
+  Command                    Runs  Frequency     Last seen
+  ─────────────────────────  ────  ────────────  ───────────────────
+  kubectl get pods           42    ████████████  2026-06-26 14:02:11
+  terraform plan             27    ███████░░░░░  2026-06-26 11:48:03
+  docker compose logs        15    ████░░░░░░░░  2026-06-25 19:30:57
+```
+
+Requires `track_unfiltered` to be enabled in `config.toml`:
+
+```toml
+[tracking]
+track_unfiltered = true
+```
+
+If nothing has been recorded yet (the option is off or no unfiltered commands ran), the table is replaced by a hint to enable `[tracking] track_unfiltered = true`.
+
 ## Command history
 
 ```bash
