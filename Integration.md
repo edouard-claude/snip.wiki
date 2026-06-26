@@ -11,7 +11,8 @@ snip integrates with every major AI coding assistant. One binary, universal comp
 | **Cline / Roo Code** | `snip init --agent cline` | .clinerules prompt injection |
 | **OpenCode** | [opencode-snip](https://github.com/VincentHardouin/opencode-snip) plugin | tool.execute.before hook |
 | **OpenClaw** | `openclaw plugins install openclaw-snip` | plugin |
-| **Copilot / Gemini / Aider** | shell aliases | prefix commands with snip |
+| **GitHub Copilot CLI / VS Code** | `snip init --agent copilot` | PreToolUse hook (native) |
+| **Gemini / Aider** | shell aliases | prefix commands with snip |
 
 ## Claude Code
 
@@ -61,6 +62,35 @@ snip init --agent windsurf --uninstall
 snip init --agent cline --uninstall
 ```
 
+## GitHub Copilot CLI / VS Code
+
+```bash
+snip init --agent copilot
+```
+
+This writes `~/.copilot/hooks/snip.json`, a `preToolUse` command hook that pipes every command through `snip hook copilot`. GitHub Copilot CLI hooks are GA. The hook is **fail-closed** (a non-zero exit denies the command), so keep the snip binary at the installed path - snip itself always exits 0 and never blocks a command.
+
+`snip hook copilot` accepts both host shapes and replies with the envelope each expects:
+
+- **GitHub Copilot CLI** (`toolArgs`): a flat response whose rewrite lives in `modifiedArgs`.
+- **VS Code agent hooks** (`tool_input`, Claude-style): the `hookSpecificOutput` envelope whose rewrite lives in `updatedInput`.
+
+As with Claude Code, snip auto-allows a rewritten command only when every segment is a snip-supported command; otherwise it rewrites for token savings but leaves the decision to the host, so you are still prompted for any uninspected segment.
+
+For the older prompt-injection setup (writes `.github/copilot-instructions.md`):
+
+```bash
+snip init --agent copilot --mode prompt
+```
+
+VS Code's agent hooks are still in Preview, so snip does not auto-write a VS Code config; wire `snip hook copilot` manually as a `PreToolUse` command hook (e.g. under `.github/hooks/` or via the `chat.hookFilesLocations` setting) - the handler already understands VS Code's payload.
+
+To remove (clears both the hook file and a legacy prompt file):
+
+```bash
+snip init --agent copilot --uninstall
+```
+
 ## OpenCode
 
 Install the [opencode-snip](https://github.com/VincentHardouin/opencode-snip) plugin by adding it to your OpenCode config (`~/.config/opencode/opencode.json`):
@@ -80,7 +110,7 @@ The plugin uses the `tool.execute.before` hook to automatically prefix all comma
 openclaw plugins install openclaw-snip
 ```
 
-## Copilot / Gemini / Aider
+## Gemini / Aider
 
 Use shell aliases to route commands through snip:
 
