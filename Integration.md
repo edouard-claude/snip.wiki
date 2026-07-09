@@ -6,6 +6,7 @@ snip integrates with every major AI coding assistant. One binary, universal comp
 |------|---------|--------|
 | **Claude Code** | `snip init` | PreToolUse hook (native) |
 | **Cursor** | `snip init --agent cursor` | beforeShellExecution hook (native) |
+| **Grok Build (xAI)** | `snip init --agent grok` | PreToolUse hook (deny + re-run suggestion) |
 | **Codex (OpenAI)** | `snip init --agent codex` | AGENTS.md prompt injection |
 | **Windsurf** | `snip init --agent windsurf` | .windsurfrules prompt injection |
 | **Cline / Roo Code** | `snip init --agent cline` | .clinerules prompt injection |
@@ -42,6 +43,40 @@ To remove:
 
 ```bash
 snip init --agent cursor --uninstall
+```
+
+## Grok Build (xAI)
+
+```bash
+snip init --agent grok
+```
+
+This writes `~/.grok/hooks/snip.json` with a `PreToolUse` hook whose matcher covers Grok Build's shell tool (`run_terminal_cmd`, and the `Bash` alias it also accepts).
+
+Unlike Claude Code, Grok Build's hook contract is **allow/deny only** - there is no `updatedInput` equivalent, so a hook cannot rewrite a command in place. snip therefore uses the same deny-and-steer pattern it ships for Codex: a matched command is denied with a reason telling the agent to re-run it through snip.
+
+```
+{"decision":"deny","reason":"snip can filter this command. Re-run as: \"/usr/local/bin/snip\" run -- git log -10"}
+```
+
+The deny only takes effect when the hook exits with code 2; snip exits 0 on every other path. Commands with no matching filter, and commands already wrapped in snip, pass through untouched. Grok Build hooks are fail-open: a crash, timeout, or malformed output lets the command run unfiltered, so a broken snip never blocks the agent.
+
+Verify the hook is loaded with `grok inspect` or `/hooks-list`.
+
+### Prompt-injection mode
+
+Grok Build reads `AGENTS.md` natively, so prompt injection is available as an alternative:
+
+```bash
+snip init --agent grok --mode prompt   # creates AGENTS.md
+```
+
+`AGENTS.md` is shared with the Codex integration. Because both agents write byte-identical content, snip cannot tell which one created the file and **never deletes it on uninstall** - it prints a reminder to remove it manually if unused.
+
+To remove:
+
+```bash
+snip init --agent grok --uninstall
 ```
 
 ## Codex / Windsurf / Cline
