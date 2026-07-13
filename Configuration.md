@@ -13,6 +13,7 @@ db_path = "~/.local/share/snip/tracking.db"
 color = true
 emoji = true
 quiet_no_filter = false   # suppress "no filter" stderr messages
+# summary = true           # prepend a "[snip: ...]" line showing which filter/args were applied
 
 [filters]
 dir = "~/.config/snip/filters"
@@ -58,6 +59,7 @@ snip config
 | `color` | bool | `true` | Enable colored output (auto-detected via TTY) |
 | `emoji` | bool | `true` | Enable emoji in output |
 | `quiet_no_filter` | bool | `false` | Suppress "no filter" messages on stderr |
+| `summary` | bool | `false` | Prepend a `[snip: <filter> v<N> \| +injected-args \| pipeline>actions]` line to filtered output so the LLM understands what snip changed. Strictly additive: only added when token savings exceed its cost (output never exceeds the raw command output) and the filtered result has at least 3 lines. Skipped in ultra-compact mode |
 
 ### `[filters]`
 
