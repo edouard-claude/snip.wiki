@@ -102,7 +102,7 @@ tests:
 ### Match rules
 
 - `command`: The base command (e.g., `git`, `go`)
-- `subcommand`: The subcommand (e.g., `log`, `test`)
+- `subcommand`: The subcommand(s) to match. Accepts a scalar string (`subcommand: "log"`) or a list of exact subcommands (`subcommand: ["install", "add", "i"]`). If omitted, the filter matches every subcommand of the command. An empty string entry matches the bare command invocation, e.g. `subcommand: ["", "install"]` matches `yarn` and `yarn install` without matching `yarn why`
 - `exclude_flags`: Skip this filter if any of these flags are present
 - `require_flags`: Only apply if all of these flags are present
 
