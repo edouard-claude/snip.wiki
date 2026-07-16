@@ -29,6 +29,7 @@ enabled = true
 mode = "failures"    # "failures" | "always" | "never"
 max_files = 20
 max_file_size = 1048576
+# project_marker = ".git"  # write tee files to <repo-root>/.snip/tee/
 ```
 
 View current config:
@@ -94,5 +95,6 @@ The tee system saves raw command output for debugging. If a filter produces unex
 | `mode` | string | `failures` | When to save: `failures`, `always`, `never` |
 | `max_files` | int | `20` | Maximum number of tee files to keep |
 | `max_file_size` | int | `1048576` | Maximum size per tee file (bytes) |
+| `project_marker` | string | (unset) | File or directory name (e.g. `.git`) to look for by walking up from the working directory. If found in directory `D`, tee files are written to `D/.snip/tee/` instead of the global directory. A `.gitignore` is created in that directory so logs are never committed. Falls back to the global directory when the marker is not found or the project directory is not writable |
 
-Tee files are saved to `~/.local/share/snip/tee/`.
+Tee files are saved to `~/.local/share/snip/tee/` by default. The `SNIP_TEE_DIR` environment variable overrides both the global directory and `project_marker`; `SNIP_TEE=0` disables tee for a single invocation.

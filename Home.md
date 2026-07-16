@@ -52,7 +52,7 @@ snip init --agent cline       # Cline / Roo Code
 | `snip discover` | Scan sessions for missed filter opportunities |
 | `snip verify` | Run inline filter tests |
 | `snip config` | Show current configuration |
-| `snip proxy` | Passthrough without filtering |
+| `snip proxy` | Passthrough without filtering (optional `--` separator) |
 | `snip hook` | Handle agent PreToolUse/shell hook |
 
 ## How It Works
