@@ -12,7 +12,7 @@
 
 ## Core loop
 
-1. Intercept command via agent `PreToolUse` hook (or shell hook)
+1. Intercept command via agent `PreToolUse` hook (or shell hook) - a command whose output feeds a pipe or a file redirection is left unfiltered, since a consumer depends on its exact count and content (see [[Integration]])
 2. Route to matching filter via O(1) registry lookup
 3. Execute original command, capture stdout/stderr via goroutines
 4. Apply declarative filter pipeline (regex-based: keep/remove lines, reformat, template)

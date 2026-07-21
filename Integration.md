@@ -190,7 +190,28 @@ The hook intercepts every `Bash` tool call and:
 1. Reads the JSON payload from stdin
 2. Extracts the command from the agent's tool input
 3. Checks if the base command has a matching filter in the YAML registry
-4. If yes: rewrites the command to route through `snip`
+4. If yes: rewrites the command to route through `snip` (unless its output feeds a pipe or a file redirection - see below)
 5. If no: produces no output (command passes through unchanged)
 
 The replacement is transparent to the agent - it sees the filtered output as if the original command produced it. Exit codes are always preserved. On any error, the hook exits 0 (graceful degradation).
+
+### Piped and redirected commands
+
+The hook splits a command on top-level `;`, `&&`, `||`, `&` and newlines, then rewrites each resulting group whose base command snip supports.
+
+Within a group, a command is wrapped **only when its output is read directly by the agent**. A command whose stdout feeds a downstream consumer is deliberately left raw:
+
+| Command | Behavior |
+|---|---|
+| `grep -rn foo .` | Filtered (the agent reads the output) |
+| `grep -rn foo . \| wc -l` | **Left raw** (a pipe stage consumes it) |
+| `grep -rn foo . > out.txt` | **Left raw** (redirected to a file) |
+| `grep -rn foo . \| wc -l && go test ./...` | `grep` left raw, `go test` filtered |
+
+The reason is correctness. snip's filters are lossy by design: they compact paths, truncate lines, cap matches and reformat output. That is safe when an agent reads the result, but a pipe stage or a file redirection depends on the producer's exact count and content. Filtering there would silently corrupt it - `grep ... | wc -l` would report the capped count instead of the real one, and `> out.txt` would persist snip's compacted view instead of the real output.
+
+Redirection detection is fail-safe: any unquoted top-level `>` counts (`>`, `>>`, `2>`, `&>`). Over-detecting only forgoes compaction, whereas a miss would corrupt a file.
+
+This costs very little in practice: only the final stage of a pipeline reaches the agent, and snip never filtered that stage anyway.
+
+Auto-allow is unaffected. A raw redirected producer does not block auto-allow of a wrapped sibling group (`git log > out.txt && go test ./...` is still auto-allowed, with `go test` filtered), while an uninspected pipe tail still leaves the decision to the host.
