@@ -248,3 +248,33 @@ Redirection detection is fail-safe: any unquoted top-level `>` counts (`>`, `>>`
 This costs very little in practice: only the final stage of a pipeline reaches the agent, and snip never filtered that stage anyway.
 
 Auto-allow is unaffected. A raw redirected producer does not block auto-allow of a wrapped sibling group (`git log > out.txt && go test ./...` is still auto-allowed, with `go test` filtered), while an uninspected pipe tail still leaves the decision to the host.
+
+### Shell blocks and heredocs
+
+That per-group rule is not enough on its own, because the segmenter's boundaries are not the shell's. A loop
+body is a group like any other, but `done | wc -l` sits in a *different* group from the body, so the consumer
+check above never saw it. The body was wrapped and the pipe read snip's compacted view (issue #133).
+
+snip therefore tracks which compound command it is inside, and **nothing inside a block it detects is ever
+rewritten**:
+
+| Command | Behavior |
+|---|---|
+| `for f in *.go; do go vet $f; done` | Body left raw |
+| `if go build ./...; then go test ./...; fi` | Bodies left raw |
+| `f() { go test ./...; }` and `function f { ... }` | Body left raw |
+| `(cd sub && go test ./...)` | Body left raw |
+| `for ... done \| wc -l` then `go test ./...` | Body raw, `go test` still filtered |
+
+Openers are the reserved words `if`, `while`, `until`, `for`, `select` and `case`, a `{` standing alone in
+command position, and a `(` in command position. Reserved words count only in command position and comments
+are skipped, so `echo done` and `# done` close nothing. The scope is per-block, not per-message: a loop does
+not disable filtering for unrelated commands beside it.
+
+Heredoc bodies are copied through untouched. Previously they were segmented like commands, so
+`cat <<EOF` / `go test ./...` / `EOF` had `snip run --` injected into the text being written to disk.
+
+The trade is deliberate and matches the redirection rule above: a *missed* opener costs correctness, so
+openers are matched on the shell's own rule; a *spurious* or unmatched one costs only savings, and the
+remainder of that command is passed through raw. snip does not try to work out whether a block's output has
+a consumer and rewrite the body when it does not, because resolving that fails towards wrong output.
