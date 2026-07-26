@@ -53,16 +53,16 @@ vim ~/.config/snip/filters/my-tool.yaml      # create your filter
 
 ```yaml
 name: "git-log"
-version: 1
+version: 2
 description: "Condense git log to hash + message"
 
 match:
   command: "git"
   subcommand: "log"
-  exclude_flags: ["--format", "--pretty", "--oneline"]
+  exclude_flags: ["--format", "--pretty", "--oneline", "-p", "--stat"]
 
 inject:
-  args: ["--pretty=format:%h %s (%ar) <%an>", "--no-merges"]
+  args: ["--pretty=format:%h %s (%ar) <%an>"]
   defaults:
     "-n": "10"
 
@@ -113,3 +113,45 @@ tests:
 - `skip_if_present`: Don't inject if any of these flags are already in the command
 
 See [[Filter DSL Reference]] for the complete action reference.
+
+## Injected flags must not change the question
+
+`inject.args` is for flags that reformat the answer, not for flags that suppress
+part of it. `--pretty=format:...` reshapes what git prints and is fine.
+`--stat` and `--no-merges` make git produce a different, smaller answer, and no
+`overflow_msg` can mark content that was never generated.
+
+Two rules follow, both applied to the bundled git filters in v0.23.1:
+
+1. **A flag that suppresses content must be escapable.** Put the flag that asks
+   for the full answer in `match.exclude_flags`, not in `inject.skip_if_present`.
+   Skipping the injection is not enough: git emits both forms, and a later `head`
+   cap can then eat the real payload. `git diff -p` now opts out of the filter
+   entirely and returns the full patch.
+2. **If the substitution stays, name it.** `git diff` answers with a diffstat and
+   says so: `diffstat only, patch not produced. Full patch: git diff -p`.
+
+`--no-merges` on `git log` failed both tests and was removed outright: it hid the
+most recent commit on any PR-merge history and saved 0 tokens, since `-n` already
+bounds the output.
+
+## Counting stages and `{{.count}}`
+
+`{{.count}}` in `format_template` is the number of lines reaching the template,
+not the number of entities. It is only a valid count when every line at that
+point is exactly one item.
+
+It is wrong whenever an earlier stage emits a non-item line:
+
+- a tool summary line (`git diff --stat` ends with `N files changed, ...`)
+- an overflow marker from `head`, `tail` or `truncate_bytes`
+- an `aggregate` summary
+
+`head` makes it worse than off-by-one: past the cap the count is pinned at
+`n + 1` regardless of the real total. Prefer letting the tool report its own
+count (`--stat-count=30` keeps git's accurate summary inside the cap) over
+recomputing one in the filter.
+
+Note also that `aggregate` **replaces** the lines it counted unless you set
+`append: true`.
+
