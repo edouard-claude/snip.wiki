@@ -81,6 +81,34 @@ dir = [
 ]
 ```
 
+### `[filters.global]`
+
+A final safety cap applied to every filtered pipeline, on top of whatever the matched filter does. Each key
+appends the corresponding action when the filter does not already declare it. All default to 0, meaning off.
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `max_lines` | int | `0` | Cap the number of lines (`head`), announcing what was dropped |
+| `max_line_length` | int | `0` | Cap the length of each line (`truncate_lines`), with an ellipsis |
+| `max_output_bytes` | int | `0` | Cap the total bytes (`truncate_bytes`), with a marker paid for out of the budget |
+| `stream_mode` | string | `""` | `"full"` skips the pipeline entirely |
+
+```toml
+[filters.global]
+max_output_bytes = 65536
+```
+
+### `[filters.override.<name>]`
+
+Adjust a single filter without replacing its YAML file. `head`, `tail`, `truncate_lines`, `keep_lines` and
+`remove_lines` set the corresponding stage's parameter, and are appended when the filter does not declare
+that stage. `stream_mode = "full"` skips the whole pipeline for that filter.
+
+```toml
+[filters.override.rg]
+head = 200
+```
+
 ### Environment variable expansion
 
 All path values support `${env.VAR}` syntax to reference environment variables. Tilde expansion (`~/`) is also supported.

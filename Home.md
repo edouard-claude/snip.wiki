@@ -4,7 +4,7 @@
 
 AI coding agents burn tokens on verbose shell output that adds zero signal. snip sits between your AI tool and the shell, filtering output through declarative YAML pipelines before it reaches the context window.
 
-> **127 filters, 19 pipeline actions, 8 CLI commands, 6+ AI integrations.**
+> **132 filters, 20 pipeline actions, 15 CLI commands, 6+ AI integrations.**
 
 > Measured on a real Claude Code session: **128 commands, 2.3M tokens saved, 99.8% average savings.**
 

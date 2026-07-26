@@ -52,11 +52,24 @@ Keep the first N lines. Appends an overflow message if truncated.
 
 ### `tail`
 
-Keep the last N lines.
+Keep the last N lines. Prepends an overflow message when earlier lines were dropped.
 
 ```yaml
 - action: "tail"
   n: 20
+  overflow_msg: "+N earlier lines"   # optional custom message
+```
+
+### `truncate_bytes`
+
+Cap the total output at N bytes, cutting on a UTF-8 rune boundary and appending a marker. The marker is
+paid for out of the budget, so the result never exceeds `max`. Reachable through the global
+`filters.global.max_output_bytes` setting as well as directly.
+
+```yaml
+- action: "truncate_bytes"
+  max: 4096
+  overflow_msg: "... truncated at N bytes"   # optional custom message
 ```
 
 ## Grouping and deduplication
@@ -184,11 +197,18 @@ Template variables: `.count` (line count), `.lines` (all lines joined by newline
 
 ### `compact_path`
 
-Shorten file paths by stripping common prefixes (`src/`, `lib/`, `internal/`, `pkg/`, `vendor/`).
+Shorten file paths by stripping a leading `src/`, `lib/`, `internal/`, `pkg/` or `vendor/` segment.
 
 ```yaml
 - action: "compact_path"
 ```
+
+> **The result may not resolve from the working directory, and carries no marker saying so.**
+> `internal/soak/report.go` comes out as `soak/report.go`, which `ENOENT`s when opened, and a consumer
+> cannot tell a compacted path from a real one. **No bundled filter uses this action**: it was removed
+> from all 28 that declared it, because a path an agent cannot open costs a whole extra tool round-trip,
+> which is more expensive than the few characters compaction saves. Use it only for paths that are
+> display-only.
 
 ## Text replacement
 

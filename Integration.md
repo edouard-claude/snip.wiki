@@ -7,7 +7,7 @@ snip integrates with every major AI coding assistant. One binary, universal comp
 | **Claude Code** | `snip init` | PreToolUse hook (native) |
 | **Cursor** | `snip init --agent cursor` | beforeShellExecution hook (native) |
 | **Grok Build (xAI)** | `snip init --agent grok` | PreToolUse hook (deny + re-run suggestion) |
-| **Codex (OpenAI)** | `snip init --agent codex` | AGENTS.md prompt injection |
+| **Codex (OpenAI)** | `snip init --agent codex` | PreToolUse hook (native) |
 | **Windsurf** | `snip init --agent windsurf` | .windsurfrules prompt injection |
 | **Cline / Roo Code** | `snip init --agent cline` | .clinerules prompt injection |
 | **OpenCode** | [opencode-snip](https://github.com/VincentHardouin/opencode-snip) plugin | tool.execute.before hook |
@@ -53,7 +53,7 @@ snip init --agent grok
 
 This writes `~/.grok/hooks/snip.json` with a `PreToolUse` hook whose matcher covers Grok Build's shell tool (`run_terminal_cmd`, and the `Bash` alias it also accepts).
 
-Unlike Claude Code, Grok Build's hook contract is **allow/deny only** - there is no `updatedInput` equivalent, so a hook cannot rewrite a command in place. snip therefore uses the same deny-and-steer pattern it ships for Codex: a matched command is denied with a reason telling the agent to re-run it through snip.
+Unlike Claude Code, Grok Build's hook contract is **allow/deny only** - there is no `updatedInput` equivalent, so a hook cannot rewrite a command in place. snip therefore uses a deny-and-steer pattern: a matched command is denied with a reason telling the agent to re-run it through snip. Codex used to work this way too, but now rewrites natively (see below).
 
 ```
 {"decision":"deny","reason":"snip can filter this command. Re-run as: \"/usr/local/bin/snip\" run -- git log -10"}
@@ -79,10 +79,44 @@ To remove:
 snip init --agent grok --uninstall
 ```
 
-## Codex / Windsurf / Cline
+## Codex
 
 ```bash
-snip init --agent codex      # creates AGENTS.md in current directory
+snip init --agent codex
+```
+
+This patches `~/.codex/hooks.json` with a native `PreToolUse` hook and sets `[features].codex_hooks=true`.
+Supported commands are rewritten transparently through snip, so the model runs commands normally and sees
+only the filtered output.
+
+Codex accepts a rewrite only as `updatedInput` together with `permissionDecision: "allow"`; neither is
+accepted without the other. That `allow` is a syntactic requirement for the rewrite to be read, **not** an
+approval grant: Codex's PreToolUse result is continue-or-block only, and the rewritten command still goes
+through Codex's normal sandbox and approval assessment. Real approval decisions live in the separate
+`PermissionRequest` hook.
+
+Because of that contract, snip rewrites only when **every** runnable segment is a command it recognises.
+Mixed commands, pipelines with an uninspected tail, and anything containing a command substitution or
+process substitution pass through untouched, so an unknown segment can never ride along on a rewrite.
+
+Use `snip proxy -- <command>` when full unfiltered output is required.
+
+For older Codex releases without `PreToolUse` input rewriting, the legacy project-scoped prompt
+integration still works:
+
+```bash
+snip init --agent codex --mode prompt   # creates AGENTS.md
+```
+
+To remove:
+
+```bash
+snip init --agent codex --uninstall
+```
+
+## Windsurf / Cline
+
+```bash
 snip init --agent windsurf   # creates .windsurfrules
 snip init --agent cline      # creates .clinerules
 ```
@@ -92,7 +126,6 @@ These agents use prompt injection: a markdown file instructs the LLM to prefix s
 To remove:
 
 ```bash
-snip init --agent codex --uninstall
 snip init --agent windsurf --uninstall
 snip init --agent cline --uninstall
 ```
