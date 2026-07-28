@@ -152,6 +152,35 @@ It is wrong whenever an earlier stage emits a non-item line:
 count (`--stat-count=30` keeps git's accurate summary inside the cap) over
 recomputing one in the filter.
 
-Note also that `aggregate` **replaces** the lines it counted unless you set
-`append: true`.
+## `aggregate` replaces what it counts
+
+Unless you set `append: true`, `aggregate` **discards the lines it counted** and
+leaves only its summary. A filter whose template then reads `{{.lines}}` renders
+that summary instead of the payload, so it prints a correct number and no
+content, with nothing to say anything is missing.
+
+Three shipped filters had this bug at once and it went unnoticed for months,
+because the output looks deliberate:
+
+```
+$ snip run -- rails routes      # before
+3 routes total (showing first 15):
+routes: 3
+```
+
+`rails-routes` and `rails-migrate` were fixed with `append: true` plus a
+`remove_lines` dropping the summary line the stage appends, since otherwise it
+renders twice and occupies a slot in the cap.
+
+`cargo-test` needed a different answer, and it is the more useful lesson: a
+`remove_lines` placed after the stage that separates payload from noise will
+happily delete payload. There, a panic message can contain a line reading
+`... ok` or even a whole fake `test result:` summary. The fix was to drop the
+per-test lines inside the state machine, on the far side of the `failures:`
+boundary, so no later stage ever sees panic text at all.
+
+**Rule of thumb:** every stage that drops or counts lines must sit where payload
+and noise are still distinguishable. If it cannot, keep more output rather than
+less: an extra line of noise costs a few tokens, a deleted stack trace costs the
+agent a whole re-run.
 

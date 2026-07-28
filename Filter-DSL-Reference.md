@@ -182,7 +182,12 @@ Count occurrences of patterns.
   append: true    # optional: keep original lines, add counts at the end
 ```
 
-By default, `aggregate` replaces the input lines with the count summary. Set `append: true` to keep the original lines and append the summary at the end.
+By default, `aggregate` **replaces** the input lines with the count summary. Set `append: true` to keep
+the original lines and append the summary at the end.
+
+> Forgetting `append: true` is the single most common filter bug in this project: three bundled filters
+> shipped printing a correct count and no content. See [[Filters]] for the pattern and how to avoid the
+> follow-on trap of stripping the appended summary with a stage that also eats the payload.
 
 ### `format_template`
 
