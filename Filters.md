@@ -4,7 +4,7 @@ Filters are declarative YAML files. The binary is the engine, filters are data -
 
 ## Built-in filters
 
-snip ships with **127 built-in filters** embedded in the binary, covering all major developer tools:
+snip ships with **132 built-in filters** embedded in the binary, covering all major developer tools:
 
 | Category | Count | Filters |
 |----------|------:|---------|
@@ -12,22 +12,25 @@ snip ships with **127 built-in filters** embedded in the binary, covering all ma
 | **GitHub CLI** | 3 | gh pr, gh issue, gh run |
 | **Go** | 4 | go test, go build, go vet, golangci-lint |
 | **Rust** | 7 | cargo test/build/check/clippy/install/nextest, rustc |
-| **Python** | 8 | pytest, ruff, mypy, basedpyright, ty, pip, poetry, uv |
-| **JavaScript/TypeScript** | 17 | jest, vitest, eslint, tsc, biome, oxlint, prettier, next, playwright, nx, turbo, npm, npx, yarn, pnpm, prisma |
+| **Python** | 11 | pytest, ruff, mypy, basedpyright, ty, pip, poetry, uv add/lock/remove/sync |
+| **JavaScript/TypeScript** | 17 | jest, vitest, eslint, tsc, biome, oxlint, prettier, next, playwright, nx, turbo, npm, npx, yarn, pnpm install/list, prisma |
 | **Ruby** | 6 | rspec, rubocop, rake, bundle, rails migrate, rails routes |
 | **.NET** | 3 | dotnet build/test/format |
+| **Elixir** | 2 | mix compile, mix format |
 | **Docker/K8s** | 7 | docker build/ps/images/logs/compose, kubectl get/logs |
 | **Cloud/Infra** | 6 | terraform, tofu, helm, ansible-playbook, gcloud, aws |
-| **Build tools** | 13 | make, gcc, g++, gradle, gradlew, mvn, swift, xcodebuild, just, task, pio, trunk, mise |
+| **Build tools** | 14 | make, gcc, g++, gradle, gradlew, gradlew.bat, mvn, swift, xcodebuild, just, task, pio, trunk, mise |
 | **Files/Search** | 7 | ls, find, grep, rg, diff, wc, tree |
-| **Linting** | 5 | shellcheck, hadolint, markdownlint, yamllint, pre-commit |
-| **Package managers** | 4 | brew, composer, poetry, uv |
+| **Linting** | 6 | shellcheck, hadolint, markdownlint, markdownlint-cli2, yamllint, pre-commit |
+| **Package managers** | 2 | brew, composer |
 | **System/Network** | 14 | curl, wget, psql, jq, ping, ssh, rsync, df, du, ps, systemctl, iptables, stat, fail2ban |
 | **Other** | 11 | jira, jj, yadm, gt, ollama, sops, skopeo, shopify, quarto, liquibase, spring-boot |
 
 Run `snip discover` to see which of your commands already have filters.
 
 Use `snip verify` to run inline tests across all filters and confirm they produce expected output.
+`snip verify` runs the filters **embedded in the binary**, so rebuild it after editing anything in
+`filters/`. `make verify` goes through `go run` and always sees the current sources.
 
 ### Savings by command
 
@@ -48,6 +51,56 @@ User filters live in `~/.config/snip/filters/` and take priority over built-in o
 snip init                                    # creates the filters directory
 vim ~/.config/snip/filters/my-tool.yaml      # create your filter
 ```
+
+Filters loaded from anywhere **outside** `~/.config/snip/` (project-local `.snip/filters/`, a shared
+checkout) are not loaded until you approve them by SHA-256:
+
+```bash
+snip trust .snip/filters                     # trust every YAML file in the directory
+snip trust .snip/filters/my-tool.yaml        # or a single file
+```
+
+Untrusted files are skipped with a warning on stderr naming the `snip trust` command to run. The hash
+covers the file content, so any edit invalidates the approval: re-run `snip trust` after each change.
+
+### Worked example: a .NET filter
+
+snip ships `dotnet-build`, `dotnet-test` and `dotnet-format`. Say your team also runs Entity Framework
+migrations and `dotnet ef database update` floods the context with SQL and info logs. A custom filter:
+
+```yaml
+# ~/.config/snip/filters/dotnet-ef.yaml
+name: "dotnet-ef"
+version: 1
+description: "Condensed dotnet ef: migrations applied and errors"
+
+match:
+  command: "dotnet"
+  subcommand: "ef"
+
+streams:
+  - stdout
+  - stderr
+
+pipeline:
+  - action: "strip_ansi"
+  - action: "keep_lines"
+    pattern: "(Applying migration|Reverting migration|Done\\.|No migrations|error|Error|Exception)"
+  - action: "head"
+    n: 40
+    overflow_msg: "... more ef output"
+  - action: "on_empty"
+    message: "ok"
+
+on_error: "passthrough"
+```
+
+Drop the file in place and run `dotnet ef database update` through snip: only the migration names and
+any errors reach the LLM. No rebuild, no Go — the binary is the engine, filters are data.
+
+Related knobs for .NET teams, in `config.toml` rather than YAML: raise `dotnet-test`'s line cap with
+`[filters.override.dotnet-test] head = 500` when a big solution's failures get cut off, or exempt a
+command entirely with `[filters.bypass] commands = ["dotnet publish"]`. See [[Configuration]].
 
 ## Filter anatomy
 
@@ -74,7 +127,7 @@ pipeline:
   - action: "format_template"
     template: "{{.count}} commits:\n{{.lines}}"
 
-on_error: "passthrough"
+on_error: "passthrough"    # descriptive only, see below
 
 tests:
   - name: "basic output"
@@ -90,27 +143,44 @@ tests:
 | Section | Required | Description |
 |---------|----------|-------------|
 | `name` | yes | Unique filter identifier |
-| `version` | yes | Filter version (for compatibility) |
+| `version` | no | Filter version (for compatibility) |
 | `description` | no | Human-readable description |
-| `match` | yes | When this filter applies |
+| `match` | yes | When this filter applies (only `match.command` is validated) |
 | `inject` | no | Arguments to inject before execution |
 | `streams` | no | Which streams to filter: `stdout`, `stderr` (default: `["stdout"]`) |
-| `pipeline` | yes | Ordered list of filter actions |
-| `on_error` | no | Error behavior: `passthrough` (default) or `fail` |
+| `pipeline` | no | Ordered list of filter actions (each action name is validated) |
+| `on_error` | no | Descriptive convention, not read by the engine (see below) |
 | `tests` | no | Inline test cases (run with `snip verify`) |
+
+Validation (`ValidateFilter`, `internal/filter/parser.go`) rejects a filter only for a missing `name`,
+a missing `match.command`, an empty `match.subcommand` list, an unknown stream name, or a pipeline
+entry with a missing or unknown action. `version` and the presence of `pipeline` are not checked.
+
+### Error behavior
+
+`on_error` is not configurable. The engine **always** falls back to the raw command output when a
+filter fails, which is the graceful degradation design constraint. The `on_error: "passthrough"` key
+present in the shipped filters is a descriptive convention: the field carries no YAML tag and is
+never read by the pipeline. There is no `fail` mode.
 
 ### Match rules
 
 - `command`: The base command (e.g., `git`, `go`)
 - `subcommand`: The subcommand(s) to match. Accepts a scalar string (`subcommand: "log"`) or a list of exact subcommands (`subcommand: ["install", "add", "i"]`). If omitted, the filter matches every subcommand of the command. An empty string entry matches the bare command invocation, e.g. `subcommand: ["", "install"]` matches `yarn` and `yarn install` without matching `yarn why`
-- `exclude_flags`: Skip this filter if any of these flags are present
-- `require_flags`: Only apply if all of these flags are present
+- `exclude_flags`: Skip this filter if any of these flags are present. Matching is a **prefix** test
+  (`strings.HasPrefix`), so `--stat` also excludes `--stat-count=30`
+- `require_flags`: Only apply if all of these flags are present. Same prefix semantics as
+  `exclude_flags`
 
 ### Inject rules
 
 - `args`: Arguments to add to the command
-- `defaults`: Default values for flags (only added if not already present)
-- `skip_if_present`: Don't inject if any of these flags are already in the command
+- `defaults`: Default values for flags (only added if not already present). This is a YAML mapping,
+  so Go iterates it in random order: the order in which several defaults are injected is not
+  deterministic. Never write a filter whose output depends on it
+- `skip_if_present`: Don't inject if any of these flags are already in the command. It is
+  all-or-nothing: a single prefix match cancels the **entire** injection, `args` and `defaults`
+  alike
 
 See [[Filter DSL Reference]] for the complete action reference.
 

@@ -2,6 +2,10 @@
 
 The gain dashboard tracks token savings across all snip-filtered commands.
 
+> `snip gain` and `snip cc-economics` read the SQLite tracking database, so both require the **full build**. A
+> binary built with `-tags lite` has no SQLite driver and refuses explicitly rather than showing an empty
+> report: `gain requires full build (this binary was built with -tags lite)`. See [[Installation]].
+
 ## Default view
 
 ```bash
@@ -108,6 +112,80 @@ snip gain --history 20      # last N filtered commands
 
 Shows individual command executions with input, output, savings, and execution time.
 
+## Full command names
+
+```bash
+snip gain --no-truncate
+```
+
+Command names are shortened to fit the table by default. `--no-truncate` prints them in full. It applies to
+every command-listing view: the default dashboard, `--top`, `--history` and `--unfiltered`.
+
+## Monthly projection
+
+```bash
+snip gain --quota
+```
+
+Appends a projection block: it averages the tokens saved per day over the last 30 recorded days, extrapolates
+to a 30-day month, and prices that at each model tier.
+
+```
+  Monthly projection (based on last 30 days):
+    Tokens saved/month    ~2.1M
+    Haiku savings         $0.53/month
+    Sonnet savings        $6.30/month
+    Opus savings          $31.5/month
+```
+
+`--quota` is a modifier, not a view: combine it with `--daily`, `--weekly`, `--monthly` or `--top` and the
+projection is appended to that report. It is silently skipped when no daily data exists yet.
+
+## Financial impact
+
+```bash
+snip cc-economics
+```
+
+Where `--quota` projects forward, `cc-economics` prices what you have already saved. It converts the
+cumulative token count into dollars at each API tier:
+
+```
+  snip cc-economics - token savings cost analysis
+
+  Total tokens saved        2.3M
+
+  Estimated savings by model tier:
+    Haiku    $0.58
+    Sonnet   $6.90
+    Opus     $34.5
+
+  Based on 128 filtered commands over 14 days.
+  Assumes saved tokens are input tokens (filtered output fed back to LLM context).
+```
+
+Restrict the report to one tier:
+
+```bash
+snip cc-economics --tier haiku
+snip cc-economics --tier sonnet
+snip cc-economics --tier opus
+```
+
+Any other value is rejected: `unknown tier "gpt" (valid: haiku, sonnet, opus)`.
+
+### Pricing tiers
+
+| Tier | Price per 1M input tokens |
+|------|---------------------------|
+| Haiku | $0.25 |
+| Sonnet | $3.00 |
+| Opus | $15.00 |
+
+These prices are hardcoded in the binary and are not configurable, so treat the figures as an order of
+magnitude rather than a bill. The estimate assumes every saved token would have entered the model as an input
+token, which is what happens when filtered command output is fed back into the context.
+
 ## Export
 
 ```bash
@@ -135,5 +213,8 @@ Each filtered command records:
 
 ### What's NOT tracked
 
-- Passthrough commands (no matching filter) are not recorded
 - Commands with 0 input tokens are skipped
+- Passthrough commands (no matching filter) are not recorded **unless** `[tracking] track_unfiltered = true`
+  is set in `config.toml`. It is `false` by default; turning it on is what populates
+  `snip gain --unfiltered`. Only the invocation is recorded - base command, full command line, timestamp -
+  never the command's output, and no token counts (there is nothing to compare against without a filter).

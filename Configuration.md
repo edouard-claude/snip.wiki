@@ -2,9 +2,11 @@
 
 ## Config file
 
-Optional TOML config at `~/.config/snip/config.toml`:
+Optional TOML config at `~/.config/snip/config.toml` (override the path with the `SNIP_CONFIG` environment variable):
 
 ```toml
+# mode = "user"              # only meaningful in a project .snip/config.toml, see below
+
 [tracking]
 db_path = "~/.local/share/snip/tracking.db"
 # track_unfiltered = true   # record commands that have no filter (see `snip gain --unfiltered`)
@@ -18,11 +20,17 @@ quiet_no_filter = false   # suppress "no filter" stderr messages
 [filters]
 dir = "~/.config/snip/filters"
 
-# dir also accepts an array for multiple directories:
-# dir = ["~/.config/snip/filters", "${env.PWD}/.snip"]
-
 [filters.enable]
 # git-diff = false         # disable a specific built-in filter
+
+[filters.global]
+# max_output_bytes = 65536 # hard cap on the bytes any filter emits
+
+[filters.override.dotnet-test]
+# head = 200               # raise dotnet-test's line cap without rewriting its YAML
+
+[filters.bypass]
+# commands = ["dotnet publish"]  # always run these unfiltered
 
 [tee]
 enabled = true
@@ -32,17 +40,24 @@ max_file_size = 1048576
 # project_marker = ".git"  # write tee files to <repo-root>/.snip/tee/
 ```
 
-View current config:
+View the current **user** config:
 
 ```bash
 snip config
 ```
 
+Note: `snip config` prints the user-level config only. A project `.snip/config.toml` (see below) is merged at run time and does not appear in this output.
+
 ## Environment variables
 
 | Variable | Description | Default |
 |----------|-------------|---------|
+| `SNIP_CONFIG` | Override the config file path | `~/.config/snip/config.toml` |
 | `SNIP_DB_PATH` | Override tracking database path | `~/.local/share/snip/tracking.db` |
+| `SNIP_TEE_DIR` | Override the tee output directory (wins over `project_marker`) | `~/.local/share/snip/tee/` |
+| `SNIP_TEE=0` | Disable tee for a single invocation | unset |
+| `SNIP_HOOK_AUDIT=1` | Log hook rewrite decisions (view with `snip hook-audit`) | unset |
+| `CLAUDE_CONFIG_DIR` | Where `snip init`, `snip discover` and `snip learn` look for Claude Code data | `~/.claude` |
 
 ## Sections
 
@@ -68,6 +83,7 @@ snip config
 |-----|------|---------|-------------|
 | `dir` | string or array | `~/.config/snip/filters` | Directory (or directories) for custom user filters |
 | `enable.<name>` | bool | `true` | Enable/disable individual filters by name |
+| `transparent_prefixes` | array | `[]` | Extra runner prefixes to strip before matching (e.g. `"docker exec mycontainer"`). Built-in prefixes are always active: `uv run`, `poetry run`, `pdm run`, `pipenv run`, `rye run`, `hatch run`, and the shell wrappers `noglob`, `nocorrect`, `command`, `exec` |
 
 User filters in this directory take priority over built-in ones. If a user filter has the same `name` as a built-in filter, the user filter wins.
 
@@ -81,37 +97,66 @@ dir = [
 ]
 ```
 
+> **Known limitation:** when `filters.dir` is an array, the `[filters.global]`,
+> `[filters.override]`, `[filters.bypass]` and `transparent_prefixes` settings of the
+> same file are currently lost (the array form goes through a fallback parser that
+> only reads `dir` and `enable`). Keep `dir` as a single string if you rely on those
+> sections, until this is fixed.
+
+**Trust required outside `~/.config/snip/`:** filters in any other directory (such as a project's `.snip/`) are skipped with a warning until you approve them once:
+
+```bash
+snip trust ${PWD}/.snip      # pins each .yaml file's SHA-256 in ~/.config/snip/trusted.json
+```
+
+Editing a trusted file invalidates its hash; run `snip trust` again after changes. `snip untrust` removes entries.
+
 ### `[filters.global]`
 
-A final safety cap applied to every filtered pipeline, on top of whatever the matched filter does. Each key
-appends the corresponding action when the filter does not already declare it. All default to 0, meaning off.
+Safety caps appended to the end of every matched filter's pipeline, on top of whatever the filter already does. All default to 0, meaning off.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `max_lines` | int | `0` | Cap the number of lines (`head`), announcing what was dropped |
 | `max_line_length` | int | `0` | Cap the length of each line (`truncate_lines`), with an ellipsis |
 | `max_output_bytes` | int | `0` | Cap the total bytes (`truncate_bytes`), with a marker paid for out of the budget |
-| `stream_mode` | string | `""` | `"full"` skips the pipeline entirely |
 
 ```toml
 [filters.global]
 max_output_bytes = 65536
 ```
 
+These caps are appended unconditionally: they run after the filter's own stages, so they can only tighten output, never loosen a filter's own `head` or `truncate`. To relax a specific filter, use `[filters.override.<name>]`.
+
 ### `[filters.override.<name>]`
 
 Adjust a single filter without replacing its YAML file. `head`, `tail`, `truncate_lines`, `keep_lines` and
-`remove_lines` set the corresponding stage's parameter, and are appended when the filter does not declare
-that stage. `stream_mode = "full"` skips the whole pipeline for that filter.
+`remove_lines` update the corresponding stage's parameter when the filter declares it, and are appended as a
+new stage when it does not. `stream_mode = "full"` skips the whole pipeline for that filter (raw output).
 
 ```toml
+[filters.override.dotnet-test]
+head = 500                  # this solution runs thousands of tests
+
 [filters.override.rg]
 head = 200
 ```
 
+> Override values must be positive: `head = 0` is ignored, it does not remove the
+> filter's truncation. For unlimited output from one filter, use `stream_mode = "full"`.
+
+### `[filters.bypass]`
+
+Commands that always run unfiltered, checked before any filter lookup (prefix match on the full command). Also honored for the inner command of a transparent runner prefix.
+
+```toml
+[filters.bypass]
+commands = ["dotnet publish", "git archive"]
+```
+
 ### Environment variable expansion
 
-All path values support `${env.VAR}` syntax to reference environment variables. Tilde expansion (`~/`) is also supported.
+`tracking.db_path` and `filters.dir` support `${env.VAR}` syntax to reference environment variables. Tilde expansion (`~/`) is applied after env var expansion.
 
 ### `[tee]`
 
@@ -126,3 +171,36 @@ The tee system saves raw command output for debugging. If a filter produces unex
 | `project_marker` | string | (unset) | File or directory name (e.g. `.git`) to look for by walking up from the working directory. If found in directory `D`, tee files are written to `D/.snip/tee/` instead of the global directory. A `.gitignore` is created in that directory so logs are never committed. Falls back to the global directory when the marker is not found or the project directory is not writable |
 
 Tee files are saved to `~/.local/share/snip/tee/` by default. The `SNIP_TEE_DIR` environment variable overrides both the global directory and `project_marker`; `SNIP_TEE=0` disables tee for a single invocation.
+
+## Project configuration
+
+A repository can ship its own `.snip/config.toml`. snip walks up from the working directory and uses the first one it finds. Two conditions for it to take effect:
+
+1. **Trust it once** (it is ignored silently otherwise). `snip trust` without arguments only scans `.snip/filters/*.yaml`, so the config file must be named explicitly:
+
+   ```bash
+   snip trust .snip/config.toml
+   ```
+
+2. **Declare `mode = "project"`** inside the project file itself. `mode` is only read from the project file; setting it in the user config has no effect.
+
+```toml
+# .snip/config.toml — checked into the repo
+mode = "project"
+
+[filters.override.dotnet-test]
+head = 500
+
+[filters.bypass]
+commands = ["dotnet publish"]
+```
+
+Merge rules:
+
+| Keys | Behavior |
+|------|----------|
+| `filters.enable`, `filters.global`, `filters.override` | Project wins over user, key by key, only when `mode = "project"` |
+| `filters.bypass.commands` | Always concatenated (user + project), regardless of mode |
+| `tracking`, `display`, `tee`, `filters.dir`, `transparent_prefixes` | User-level only; the project file's values are ignored |
+
+Typical corporate setup: shared defaults live in the repo's `.snip/config.toml`, personal tweaks stay in `~/.config/snip/config.toml`.

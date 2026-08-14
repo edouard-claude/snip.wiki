@@ -1,6 +1,6 @@
 # Filter DSL Reference
 
-snip provides **19 built-in pipeline actions**. Actions execute in order - the output of one feeds into the next.
+snip provides **20 built-in pipeline actions**. Actions execute in order - the output of one feeds into the next.
 
 ## Line filtering
 
@@ -24,11 +24,11 @@ Remove lines matching a regex pattern.
 
 ### `truncate_lines`
 
-Truncate each line to a maximum character length.
+Truncate each line to a maximum length, counted in runes (not bytes).
 
 ```yaml
 - action: "truncate_lines"
-  max: 120
+  max: 120           # default: 80; values smaller than the ellipsis are raised to fit it
   ellipsis: "..."    # default: "..."
 ```
 
@@ -46,7 +46,7 @@ Keep the first N lines. Appends an overflow message if truncated.
 
 ```yaml
 - action: "head"
-  n: 50
+  n: 50                            # default: 10
   overflow_msg: "+N more lines"    # optional custom message
 ```
 
@@ -56,7 +56,7 @@ Keep the last N lines. Prepends an overflow message when earlier lines were drop
 
 ```yaml
 - action: "tail"
-  n: 20
+  n: 20                              # default: 10
   overflow_msg: "+N earlier lines"   # optional custom message
 ```
 
@@ -81,7 +81,7 @@ Group lines by a regex capture group.
 ```yaml
 - action: "group_by"
   pattern: "^(.{2})"
-  format: "{{.Key}} ({{.Count}} files)"
+  format: "{{.Key}} ({{.Count}} files)"   # default: "{{.Key}}: {{.Count}}"
   top: 10    # optional: limit to top N groups
   append: true    # optional: keep original lines, add groups at the end
 ```
@@ -90,6 +90,8 @@ Template variables: `.Key` (capture group value), `.Count` (number of matches).
 
 By default, `group_by` replaces the input lines with the group summary. Set `append: true` to keep the original lines and append the summary at the end (useful for adding a footer like an extension breakdown).
 
+Behavior notes: lines that do not match `pattern` (or have an empty first capture group) are **dropped**, and groups are sorted by descending count, not by first appearance.
+
 ### `dedup`
 
 Deduplicate lines. Optional normalization patterns for fuzzy dedup.
@@ -97,15 +99,17 @@ Deduplicate lines. Optional normalization patterns for fuzzy dedup.
 ```yaml
 - action: "dedup"
   normalize:
-    - "\\d+"           # treat all numbers as identical
+    - "\\d+"           # lines differing only in digits collapse into one
   top: 20              # optional: limit to top N unique lines
 ```
+
+Behavior notes: each `normalize` pattern is **removed** from the emitted line, not just from the comparison key (with `"\\d+"` above, the digits disappear from the output). The dedup key is also trimmed of surrounding whitespace. Output is re-sorted by descending occurrence count, and repeated lines get a ` (xN)` suffix.
 
 ## JSON processing
 
 ### `json_extract`
 
-Extract specific fields from JSON objects.
+Extract specific fields from a JSON object. The whole output is parsed as **one** JSON object; for one-object-per-line input (NDJSON), use `ndjson_stream` instead.
 
 ```yaml
 - action: "json_extract"
@@ -129,8 +133,10 @@ Process newline-delimited JSON (one JSON object per line).
 ```yaml
 - action: "ndjson_stream"
   group_by: "Package"
-  format: "{{.Key}}: {{.Count}} events"
+  format: "{{.Key}}: {{.Count}} events"   # default: "<key>: <n> events"
 ```
+
+Template variables: `.Key`, `.Count`, and `.Events` (the decoded objects of the group). Non-JSON lines are ignored; without `group_by`, everything lands in a single empty-string key.
 
 ## Pattern extraction
 
@@ -145,6 +151,8 @@ Extract regex capture groups with optional format string.
 ```
 
 Format uses `$0` for full match, `$1`, `$2`, etc. for capture groups.
+
+Behavior notes: lines that do not match are **dropped**. Without `format`, the output is the capture groups joined by a space (or the full match when the pattern has no groups). Substitution is textual and processed in ascending order, so with 10+ groups `$1` also rewrites the prefix of `$10`; keep patterns under 10 groups.
 
 ### `state_machine`
 
@@ -165,7 +173,9 @@ Multi-state line processing with transitions.
 Each state has:
 - `until`: Regex that triggers transition to `next` state (transition line is skipped)
 - `keep`: Regex filter for lines in this state (if omitted, all lines are kept)
-- `next`: State to transition to
+- `next`: State to transition to (empty means stay in the current state)
+
+Behavior notes: processing starts in the state named `start` if one exists, otherwise in the **alphabetically first** state name, not the first declared. A `next` pointing to an undeclared state stops processing there and silently discards the remaining lines. An invalid `until` or `keep` regex is silently ignored.
 
 ## Aggregation and formatting
 
@@ -184,6 +194,8 @@ Count occurrences of patterns.
 
 By default, `aggregate` **replaces** the input lines with the count summary. Set `append: true` to keep
 the original lines and append the summary at the end.
+
+Behavior notes: counts are per matched **line**, not per occurrence within a line. Without `format`, the output is one `name: N` line per pattern, sorted alphabetically. An invalid pattern is silently ignored.
 
 > Forgetting `append: true` is the single most common filter bug in this project: three bundled filters
 > shipped printing a correct count and no content. See [[Filters]] for the pattern and how to avoid the
@@ -214,6 +226,8 @@ Shorten file paths by stripping a leading `src/`, `lib/`, `internal/`, `pkg/` or
 > from all 28 that declared it, because a path an agent cannot open costs a whole extra tool round-trip,
 > which is more expensive than the few characters compaction saves. Use it only for paths that are
 > display-only.
+
+It also only strips the prefix when the **whole line** starts with it: a path in the middle of a line (`FAIL internal/x_test.go`) is left untouched.
 
 ## Text replacement
 
@@ -259,12 +273,7 @@ Useful for commands like `git add` that produce no output on success.
 
 ## Error handling
 
-Each filter has an `on_error` field:
-
-- `passthrough` (default): If the filter fails, output the raw command result
-- `fail`: Propagate the error
-
-Filters should always prefer `passthrough` to ensure graceful degradation.
+If a filter fails at run time, snip always falls back to the raw command output (graceful degradation). This is engine behavior, not a per-filter choice: the `on_error: "passthrough"` line you will see in the bundled filters is a descriptive convention, and no other value is implemented.
 
 ## Inline tests
 

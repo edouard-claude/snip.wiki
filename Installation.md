@@ -6,7 +6,7 @@
 curl -fsSL https://raw.githubusercontent.com/edouard-claude/snip/master/install.sh | sh
 ```
 
-This auto-detects your OS and architecture, downloads the latest release, and installs to `/usr/local/bin`.
+This auto-detects your OS and architecture, downloads the latest release, and installs to `/usr/local/bin`. If that directory is missing or not writable, the installer falls back to `~/.local/bin` (make sure it is on your `PATH`).
 
 ## Homebrew
 
@@ -84,17 +84,46 @@ This works on any platform with Go 1.25+ installed. The binary is placed in `$GO
 ## From source
 
 ```bash
-go install github.com/edouard-claude/snip/cmd/snip@latest
-```
-
-Or build locally:
-
-```bash
 git clone https://github.com/edouard-claude/snip.git
 cd snip && make install
 ```
 
-**Requirements:** Go 1.25+
+`make install` builds the binary and copies it to the destination resolved by `scripts/install-path`, in this
+order: `$GOBIN`, then `go env GOBIN`, then the first entry of `GOPATH` plus `/bin`. Set `GOBIN` to pick a
+different directory.
+
+To replace an already installed snip in place, use `make upgrade` instead: it resolves the destination from the
+`snip` currently on your `PATH` (symlinks followed), falling back to the same order as above. `GOBIN` still wins
+when set.
+
+```bash
+make upgrade        # replace the active snip
+make upgrade-lite   # replace it with the lite variant
+```
+
+**Requirements:** Go 1.25.8+
+
+## Lite build
+
+The default build embeds `modernc.org/sqlite` for token tracking. The lite variant drops it:
+
+```bash
+make build-lite     # local binary, built with -tags lite
+make install-lite   # same, installed through scripts/install-path
+```
+
+The lite binary is roughly 5 MB smaller and starts about 3 ms faster, because the SQLite driver's `init()` is
+no longer linked in. Everything on the filtering path behaves identically.
+
+What it costs you: `snip gain` and `snip cc-economics` need the tracking database and are unavailable. They do
+not fail silently - both print an explicit error:
+
+```
+gain requires full build (this binary was built with -tags lite)
+```
+
+GoReleaser publishes **only the full variant**, so the released binaries, the install script, and the Homebrew
+cask all give you tracking. Lite is a build-it-yourself option.
 
 ## Verify installation
 

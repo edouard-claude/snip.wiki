@@ -10,10 +10,14 @@ snip integrates with every major AI coding assistant. One binary, universal comp
 | **Codex (OpenAI)** | `snip init --agent codex` | PreToolUse hook (native) |
 | **Windsurf** | `snip init --agent windsurf` | .windsurfrules prompt injection |
 | **Cline / Roo Code** | `snip init --agent cline` | .clinerules prompt injection |
+| **Pi** | `snip init --agent pi` | PreToolUse hook (via `@hsingjui/pi-hooks`) |
 | **OpenCode** | [opencode-snip](https://github.com/VincentHardouin/opencode-snip) plugin | tool.execute.before hook |
 | **OpenClaw** | `openclaw plugins install openclaw-snip` | plugin |
-| **GitHub Copilot CLI / VS Code** | `snip init --agent copilot` | PreToolUse hook (native) |
-| **Gemini / Aider** | shell aliases | prefix commands with snip |
+| **GitHub Copilot CLI / VS Code** | `snip init --agent copilot` | preToolUse hook (native) |
+| **Gemini** | `snip init --agent gemini` | GEMINI.md prompt injection |
+| **Kilo Code** | `snip init --agent kilocode` | .kilocode/rules/snip-rules.md prompt injection |
+| **Antigravity** | `snip init --agent antigravity` | .agents/rules/snip-rules.md prompt injection |
+| **Aider / anything else** | shell aliases | prefix commands with snip |
 
 ## Claude Code
 
@@ -23,7 +27,16 @@ snip init
 
 This installs a `PreToolUse` hook that transparently rewrites supported commands. Claude Code never sees the substitution - it receives compressed output as if the original command produced it.
 
-**Supported commands:** 127 filters covering git, go, cargo, npm, yarn, pnpm, docker, kubectl, terraform, aws, gh, and 80+ more tools.
+**Supported commands:** 132 filters covering git, go, cargo, npm, yarn, pnpm, docker, kubectl, terraform, aws, gh, and 80+ more tools.
+
+The hook is written to `settings.json` under Claude Code's own config directory: `CLAUDE_CONFIG_DIR` when set,
+`~/.claude` otherwise. The same variable is honored when snip reads session history (`snip discover`,
+`snip learn`), so a relocated Claude Code config needs no extra flag.
+
+Commands containing a command substitution (`$(...)` or backticks), a process substitution (`<(...)`, `>(...)`)
+or a carriage return are passed through untouched, with no rewrite at all. snip cannot inspect what the shell
+substitutes at run time, so wrapping such a command would attest something it never saw - and would suppress
+Claude Code's confirmation prompt for it. Correctness over savings (issue #88).
 
 To remove:
 
@@ -61,6 +74,10 @@ Unlike Claude Code, Grok Build's hook contract is **allow/deny only** - there is
 
 The deny only takes effect when the hook exits with code 2; snip exits 0 on every other path. Commands with no matching filter, and commands already wrapped in snip, pass through untouched. Grok Build hooks are fail-open: a crash, timeout, or malformed output lets the command run unfiltered, so a broken snip never blocks the agent.
 
+Grok Build also speaks a different payload dialect: its PreToolUse JSON uses camelCase keys (`toolName`,
+`toolInput`) where Claude Code uses snake_case (`tool_name`, `tool_input`). `snip hook grok` is a separate
+handler for exactly that reason - pointing Grok at the plain `snip hook` would silently match nothing.
+
 Verify the hook is loaded with `grok inspect` or `/hooks-list`.
 
 ### Prompt-injection mode
@@ -85,9 +102,20 @@ snip init --agent grok --uninstall
 snip init --agent codex
 ```
 
-This patches `~/.codex/hooks.json` with a native `PreToolUse` hook and sets `[features].codex_hooks=true`.
-Supported commands are rewritten transparently through snip, so the model runs commands normally and sees
-only the filtered output.
+This patches `~/.codex/hooks.json` with a native `PreToolUse` hook. Supported commands are rewritten
+transparently through snip, so the model runs commands normally and sees only the filtered output.
+
+Codex hooks are **enabled by default**, so `snip init` writes no feature flag. It only reacts to what is
+already in `~/.codex/config.toml`:
+
+- `[features].codex_hooks` is the deprecated spelling. If it is set to `true`, snip renames the key in place to
+  `hooks` (or comments it out when a canonical `hooks` entry already exists), preserving your comments, quoting
+  and key order, and backing the file up as `config.toml.bak`.
+- If either key is explicitly `false`, snip **refuses to install** rather than silently overriding your choice:
+  set it to `true` (or remove the line) and re-run `snip init --agent codex`.
+
+**Codex CLI 0.131.0 or later is required** for `PreToolUse` `updatedInput`. On an older release the hook cannot
+rewrite anything, and you want the prompt-injection mode below instead.
 
 Codex accepts a rewrite only as `updatedInput` together with `permissionDecision: "allow"`; neither is
 accepted without the other. That `allow` is a syntactic requirement for the rewrite to be read, **not** an
@@ -114,21 +142,53 @@ To remove:
 snip init --agent codex --uninstall
 ```
 
-## Windsurf / Cline
+## Pi
 
 ```bash
-snip init --agent windsurf   # creates .windsurfrules
-snip init --agent cline      # creates .clinerules
+snip init --agent pi
 ```
 
-These agents use prompt injection: a markdown file instructs the LLM to prefix shell commands with snip. Project-scoped (created in the current directory).
+This patches `~/.pi/agent/settings.json` with a `PreToolUse` entry matching Pi's shell tool, which it names
+`bash` (lowercase) where Claude Code uses `Bash`.
+
+Pi itself only exposes hooks through a TypeScript event system, so the Claude Code-compatible JSON snip writes
+is interpreted at runtime by a community extension. Install it once:
+
+```bash
+pi install npm:@hsingjui/pi-hooks
+```
+
+then run `/reload` (or restart Pi) so the hook config takes effect.
+
+To remove:
+
+```bash
+snip init --agent pi --uninstall
+```
+
+## Windsurf / Cline / Gemini / Kilo Code / Antigravity
+
+```bash
+snip init --agent windsurf      # creates .windsurfrules
+snip init --agent cline         # creates .clinerules
+snip init --agent gemini        # creates GEMINI.md
+snip init --agent kilocode      # creates .kilocode/rules/snip-rules.md
+snip init --agent antigravity   # creates .agents/rules/snip-rules.md
+```
+
+These agents use prompt injection: a markdown file instructs the LLM to prefix shell commands with snip. Project-scoped (created in the current directory), and parent directories are created as needed.
 
 To remove:
 
 ```bash
 snip init --agent windsurf --uninstall
 snip init --agent cline --uninstall
+snip init --agent gemini --uninstall
+snip init --agent kilocode --uninstall
+snip init --agent antigravity --uninstall
 ```
+
+Uninstalling also removes the parent directories it created, when they end up empty.
 
 ## GitHub Copilot CLI / VS Code
 
@@ -178,9 +238,9 @@ The plugin uses the `tool.execute.before` hook to automatically prefix all comma
 openclaw plugins install openclaw-snip
 ```
 
-## Gemini / Aider
+## Aider and everything else
 
-Use shell aliases to route commands through snip:
+For an agent snip has no dedicated integration for, use shell aliases to route commands through snip:
 
 ```bash
 # Add to ~/.bashrc or ~/.zshrc
@@ -210,7 +270,18 @@ snip uv run pytest      # applies the pytest filter, runs the full `uv run pytes
 snip poetry run mypy .  # applies the mypy filter
 ```
 
-Built-in prefixes: `uv run`, `poetry run`, `pdm run`, `pipenv run`, `rye run`, `hatch run` (plus any you configure). snip locates the inner command (e.g. `pytest`), applies its filter, and still executes the complete wrapper. Savings are recorded in `snip gain`.
+Built-in prefixes: `uv run`, `poetry run`, `pdm run`, `pipenv run`, `rye run`, `hatch run`, plus the shell
+built-ins `noglob`, `nocorrect`, `command` and `exec` (and any you configure). snip locates the inner command
+(e.g. `pytest`), applies its filter, and still executes the complete wrapper. Savings are recorded in
+`snip gain`.
+
+The two groups differ in how tolerant they are of flags. Package runners accept their own options before the
+inner command (`uv run --python 3.12 pytest` still filters `pytest`). The shell built-ins do not: the inner
+command must follow the prefix directly, because their flags change what the line does - `command -v pytest`
+is a lookup that never executes pytest, so filtering it would be wrong.
+
+Remote-code runners (`npx`, `bunx`, `pnpm dlx`) are deliberately excluded: they fetch and execute arbitrary
+code and must not be treated as transparent pass-throughs.
 
 This only triggers when the runner itself has no direct filter, and it fails closed: if the inner command is unknown, the command passes through unfiltered.
 
@@ -227,6 +298,31 @@ The hook intercepts every `Bash` tool call and:
 5. If no: produces no output (command passes through unchanged)
 
 The replacement is transparent to the agent - it sees the filtered output as if the original command produced it. Exit codes are always preserved. On any error, the hook exits 0 (graceful degradation).
+
+### Diagnosing hook decisions
+
+Because a hook that does nothing looks exactly like a hook that is not installed, snip can log what it decided
+and why. Logging is off by default; set `SNIP_HOOK_AUDIT=1` in the agent's environment to turn it on, then
+read the log back:
+
+```bash
+snip hook-audit             # last 20 events
+snip hook-audit --tail 50   # last 50
+snip hook-audit --clear     # wipe the log
+```
+
+```
+snip hook-audit - recent hook activity
+
+Time                 Command                  Base     Matched   Rewritten
+2026-06-26 14:02     git log -10              git      yes       yes
+2026-06-26 14:03     tar xzf build.tgz        tar      no        no
+```
+
+Each row tells you the base command snip extracted, whether a filter matched it, and whether the command was
+actually rewritten - which is what separates "no filter for this tool" from "matched but left raw on purpose"
+(a pipe, a redirection, a shell block). The log lives at `~/.local/share/snip/hook-audit.log` as JSONL, capped
+at 1000 lines, and writing to it is best-effort: a failure there never affects the command.
 
 ### Piped and redirected commands
 

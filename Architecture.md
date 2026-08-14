@@ -23,18 +23,23 @@
 ```
 cmd/snip/main.go        # Entry point
 embed.go                # Embedded default filters (go:embed)
-filters/*.yaml          # 127 declarative filter definitions
+filters/*.yaml          # 132 declarative filter definitions
 internal/
-  cli/                  # CLI routing, flag parsing (8 subcommands)
+  cli/                  # CLI routing, flag parsing (15 subcommands)
   config/               # TOML config loading (~/.config/snip/config.toml)
   display/              # Lipgloss terminal styling, gain report
   engine/               # Command execution (goroutines), pipeline orchestration
-  filter/               # DSL types, 19 built-in actions, YAML parser, registry
+  filter/               # DSL types, 20 built-in actions, YAML parser, registry
   hook/                 # Agent PreToolUse hook handler (native Go, no bash/jq)
-  initcmd/              # Multi-agent hook installation (claude-code, cursor, codex, windsurf, cline)
+  hookaudit/            # Audit log of hook rewrite decisions (snip hook-audit)
+  initcmd/              # Multi-agent hook installation (claude-code, cursor, codex, pi,
+                        #   windsurf, cline, copilot, gemini, kilocode, antigravity, grok)
   discover/             # Session scanner for missed filter opportunities
+  learn/                # Scan session history for failed commands, generate CLI-correction rules
   verify/               # Inline filter test runner
   trust/                # SHA-256 trust store for third-party filters
+  economics/            # Model pricing tiers, $ savings estimates (snip cc-economics)
+  inspect/              # Code quality checks on snip's own Go source
   tracking/             # SQLite token tracking (pure Go, no CGO)
   tee/                  # Raw output recovery on failure
   utils/                # Truncate, StripANSI, EstimateTokens, LazyRegex
@@ -61,7 +66,7 @@ internal/
 
 Filters are loaded at startup from two sources:
 
-1. **Embedded filters** - compiled into the binary via `go:embed` (127 filters)
+1. **Embedded filters** - compiled into the binary via `go:embed` (132 filters)
 2. **User filters** - loaded from `~/.config/snip/filters/`
 
 User filters override embedded ones with the same name. The registry provides O(1) lookup by `command + subcommand`.
