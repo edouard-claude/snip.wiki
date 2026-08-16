@@ -219,9 +219,21 @@ Rules:
 |--------|----------|
 | Scope | Filter sections only: `filters.enable`, `filters.global`, `filters.override`, `filters.bypass`, `transparent_prefixes`, `filters.dir` |
 | Precedence | Lowest layer: any key the user or the project sets wins over the plugin |
-| `filters.dir` | Plugin directories load before user directories, so user filters override plugin filters by name |
+| `filters.dir` | Plugin directories load before user directories, so user filters override plugin filters by name. A relative entry (e.g. `dir = "filters"`) resolves against the TOML's own directory, so the file needs no environment variable |
 | `filters.bypass`, `transparent_prefixes` | Accumulate across all layers |
 | Trust | The file must be approved once: `snip trust <path>` (same for the plugin's filters directory). Untrusted, unreadable or invalid layers are skipped with a stderr warning naming the command to run |
+| Environment | The variable only needs to exist in the **hook's** environment: rewritten commands embed the path as a `--plugin-config <path>` flag, so the agent's shell needs no special setup |
 | Absent | `SNIP_PLUGIN_CONFIG` unset means zero change and zero cost |
 
-A plugin typically runs the `snip trust` commands from a session-start hook, so plugin updates re-trust automatically. Available since the merge of [#167](https://github.com/edouard-claude/snip/pull/167) (issue [#157](https://github.com/edouard-claude/snip/issues/157)).
+A plugin typically runs the `snip trust` commands from a session-start hook, so plugin updates re-trust automatically. Available since [#167](https://github.com/edouard-claude/snip/pull/167) and [#170](https://github.com/edouard-claude/snip/pull/170) (issue [#157](https://github.com/edouard-claude/snip/issues/157)).
+
+Minimal plugin layout, as validated end to end:
+
+```
+my-plugin/
+  .claude-plugin/plugin.json
+  hooks/hooks.json          # PreToolUse: SNIP_PLUGIN_CONFIG="${CLAUDE_PLUGIN_ROOT}/snip/config.toml" snip hook
+  hooks/session-start.sh    # snip trust the config.toml and filters/ (re-runs on every update)
+  snip/config.toml          # [filters] dir = "filters" + overrides/bypass
+  snip/filters/*.yaml       # the plugin's own filters
+```
