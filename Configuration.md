@@ -204,3 +204,24 @@ Merge rules:
 | `tracking`, `display`, `tee`, `filters.dir`, `transparent_prefixes` | User-level only; the project file's values are ignored |
 
 Typical corporate setup: shared defaults live in the repo's `.snip/config.toml`, personal tweaks stay in `~/.config/snip/config.toml`.
+
+## Plugin configuration
+
+An agent plugin (for example a Claude Code plugin) can ship a snip config that applies as the **base** of the cascade `plugin < user < project`. The plugin's hook exports:
+
+```bash
+SNIP_PLUGIN_CONFIG=${CLAUDE_PLUGIN_ROOT}/snip/config.toml
+```
+
+Rules:
+
+| Aspect | Behavior |
+|--------|----------|
+| Scope | Filter sections only: `filters.enable`, `filters.global`, `filters.override`, `filters.bypass`, `transparent_prefixes`, `filters.dir` |
+| Precedence | Lowest layer: any key the user or the project sets wins over the plugin |
+| `filters.dir` | Plugin directories load before user directories, so user filters override plugin filters by name |
+| `filters.bypass`, `transparent_prefixes` | Accumulate across all layers |
+| Trust | The file must be approved once: `snip trust <path>` (same for the plugin's filters directory). Untrusted, unreadable or invalid layers are skipped with a stderr warning naming the command to run |
+| Absent | `SNIP_PLUGIN_CONFIG` unset means zero change and zero cost |
+
+A plugin typically runs the `snip trust` commands from a session-start hook, so plugin updates re-trust automatically. Available since the merge of [#167](https://github.com/edouard-claude/snip/pull/167) (issue [#157](https://github.com/edouard-claude/snip/issues/157)).
