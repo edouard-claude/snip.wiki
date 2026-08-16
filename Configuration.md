@@ -154,6 +154,21 @@ Commands that always run unfiltered, checked before any filter lookup (prefix ma
 commands = ["dotnet publish", "git archive"]
 ```
 
+### `[economics.tiers]`
+
+Pricing tiers for `snip cc-economics`, as free-form `name = price` pairs ($ per 1M input tokens). When the
+section is absent, built-in defaults apply (current Anthropic list prices: haiku 1.00, sonnet 3.00,
+opus 5.00, fable 10.00). Set your negotiated or provider-specific rates:
+
+```toml
+[economics.tiers]
+haiku = 1.00
+negotiated_opus = 3.10
+```
+
+`snip init` appends a commented template to the user config when none exists. User-level only (not merged
+from plugin or project layers).
+
 ### Environment variable expansion
 
 `tracking.db_path` and `filters.dir` support `${env.VAR}` syntax to reference environment variables. Tilde expansion (`~/`) is applied after env var expansion.

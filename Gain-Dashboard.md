@@ -156,9 +156,10 @@ cumulative token count into dollars at each API tier:
   Total tokens saved        2.3M
 
   Estimated savings by model tier:
-    Haiku    $0.58
+    Haiku    $2.30
     Sonnet   $6.90
-    Opus     $34.5
+    Opus     $11.5
+    Fable    $23.0
 
   Based on 128 filtered commands over 14 days.
   Assumes saved tokens are input tokens (filtered output fed back to LLM context).
@@ -168,23 +169,35 @@ Restrict the report to one tier:
 
 ```bash
 snip cc-economics --tier haiku
-snip cc-economics --tier sonnet
 snip cc-economics --tier opus
 ```
 
-Any other value is rejected: `unknown tier "gpt" (valid: haiku, sonnet, opus)`.
+Any other value is rejected with the list of valid names: `unknown tier "gpt" (valid: haiku, sonnet, opus, fable)`.
 
 ### Pricing tiers
 
+The built-in defaults are current Anthropic list prices, $ per 1M input tokens (as of 2026-08):
+
 | Tier | Price per 1M input tokens |
 |------|---------------------------|
-| Haiku | $0.25 |
+| Haiku | $1.00 |
 | Sonnet | $3.00 |
-| Opus | $15.00 |
+| Opus | $5.00 |
+| Fable | $10.00 |
 
-These prices are hardcoded in the binary and are not configurable, so treat the figures as an order of
-magnitude rather than a bill. The estimate assumes every saved token would have entered the model as an input
-token, which is what happens when filtered command output is fed back into the context.
+Override them with your own tiers (negotiated rates, other providers) in `config.toml` — names are free-form,
+rows sort by ascending price, and `--tier` accepts any configured name:
+
+```toml
+[economics.tiers]
+haiku = 1.00
+negotiated_opus = 3.10
+```
+
+`snip init` seeds a commented `[economics.tiers]` template in the user config so the knob is discoverable
+(real Anthropic prices when installing for claude-code, a generic template for other agents). The estimate
+assumes every saved token would have entered the model as an input token, which is what happens when filtered
+command output is fed back into the context.
 
 ## Export
 
