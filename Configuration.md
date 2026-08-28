@@ -40,13 +40,24 @@ max_file_size = 1048576
 # project_marker = ".git"  # write tee files to <repo-root>/.snip/tee/
 ```
 
-View the current **user** config:
+View the **effective merged** config (v0.25.0+):
 
 ```bash
 snip config
 ```
 
-Note: `snip config` prints the user-level config only. A project `.snip/config.toml` (see below) is merged at run time and does not appear in this output.
+The output starts with a `sources:` header listing each layer of the cascade `plugin < user < project` with its file path and whether it was applied or ignored (untrusted, invalid TOML, not found), followed by every effective setting: `mode`, `tracking.*`, `display.*`, `filters.*` (including `global`, `override`, `bypass`, `transparent_prefixes`), `tee.*` and `economics.tiers`.
+
+```
+sources:
+  user: /home/me/.config/snip/config.toml (applied)
+  project: /repo/.snip/config.toml (ignored: untrusted, run 'snip trust /repo/.snip/config.toml')
+
+mode: user
+...
+```
+
+Note: a trusted layer containing invalid TOML is skipped with a warning instead of failing the load; the `sources:` line points at the broken file. Before v0.25.0, `snip config` printed a subset of the user-level config only.
 
 ## Environment variables
 
