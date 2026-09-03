@@ -13,6 +13,7 @@ AI coding agents burn tokens on verbose shell output that adds zero signal. snip
 - [[Installation]] - curl install, Homebrew, binary, from source
 - [[Integration]] - Claude Code, Cursor, Codex, Windsurf, Cline, OpenCode, OpenClaw, standalone
 - [[Gain Dashboard]] - Token savings reports and analytics
+- [[Learn]] - Detect CLI error-correction patterns, generate agent rules
 - [[Filters]] - 132 built-in filters, pipeline actions, custom filters
 - [[Filter DSL Reference]] - Complete YAML schema and 20 action reference
 - [[Configuration]] - TOML config, environment variables
