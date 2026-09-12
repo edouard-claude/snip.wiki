@@ -167,7 +167,7 @@ commands = ["dotnet publish", "git archive"]
 
 ### `[economics.tiers]`
 
-Pricing tiers for `snip cc-economics`, as free-form `name = price` pairs ($ per 1M input tokens). When the
+Pricing tiers for `snip cc-economics` and `snip gain --quota`, as free-form `name = price` pairs ($ per 1M input tokens). When the
 section is absent, built-in defaults apply (current Anthropic list prices: haiku 1.00, sonnet 3.00,
 opus 5.00, fable 10.00). Set your negotiated or provider-specific rates:
 

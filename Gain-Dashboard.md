@@ -128,14 +128,17 @@ snip gain --quota
 ```
 
 Appends a projection block: it averages the tokens saved per day over the last 30 recorded days, extrapolates
-to a 30-day month, and prices that at each model tier.
+to a 30-day month, and prices that at each model tier. The tiers are the same table `cc-economics` uses
+(see [Pricing tiers](#pricing-tiers)), so an `[economics.tiers]` override applies to both.
 
 ```
   Monthly projection (based on last 30 days):
     Tokens saved/month    ~2.1M
-    Haiku savings         $0.53/month
+    Haiku savings         $2.10/month
     Sonnet savings        $6.30/month
-    Opus savings          $31.5/month
+    Opus savings          $10.5/month
+    Fable savings         $21.0/month
+  Assumes saved tokens are input tokens (filtered output fed back to LLM context).
 ```
 
 `--quota` is a modifier, not a view: combine it with `--daily`, `--weekly`, `--monthly` or `--top` and the
