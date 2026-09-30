@@ -232,6 +232,8 @@ Install the [opencode-snip](https://github.com/VincentHardouin/opencode-snip) pl
 
 The plugin uses the `tool.execute.before` hook to automatically prefix all commands with `snip`.
 
+> **Agent shells do not read your profile.** OpenCode (CLI and desktop) runs its bash tool in a non-login, non-interactive shell, so `PATH` additions from `~/.zshrc` or `~/.profile` (typically `~/.local/bin`) are missing and a plugin probing for a bare `snip` finds nothing. Point the plugin at the absolute path instead (`command -v snip` in your terminal prints it), or install snip in a directory already on the system `PATH` such as `/usr/local/bin`. The same applies to any agent, sandbox or CI job that discovers snip through `PATH`.
+
 ## OpenClaw
 
 ```bash
