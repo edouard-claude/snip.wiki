@@ -22,6 +22,14 @@ Remove lines matching a regex pattern.
   pattern: "^\\s*$"
 ```
 
+Both `keep_lines` and `remove_lines` accept an optional `removed_msg`, a format string taking the dropped count (`%d`). It is appended only when at least one line was dropped, so the reader can tell "nothing more to show" from "something was hidden":
+
+```yaml
+- action: "remove_lines"
+  pattern: "^(tmpfs|devtmpfs|overlay) "
+  removed_msg: "+%d virtual filesystems hidden"
+```
+
 ### `truncate_lines`
 
 Truncate each line to a maximum length, counted in runes (not bytes).
