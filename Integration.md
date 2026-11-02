@@ -285,7 +285,12 @@ is a lookup that never executes pytest, so filtering it would be wrong.
 Remote-code runners (`npx`, `bunx`, `pnpm dlx`) are deliberately excluded: they fetch and execute arbitrary
 code and must not be treated as transparent pass-throughs.
 
-This only triggers when the runner itself has no direct filter, and it fails closed: if the inner command is unknown, the command passes through unfiltered.
+The inner command's filter takes precedence over any filter of the runner itself: with
+`transparent_prefixes = ["npx"]`, `npx vitest run` gets the vitest filter even though the built-in npx filter
+matches too (and even when that npx filter is disabled). It fails closed: if the inner command is unknown, or
+its filter is excluded by flags, the runner's own filter applies when it has one, otherwise the command passes
+through unfiltered. A disabled inner filter passes the command through, the same as running the inner command
+directly.
 
 ## How the hook works
 
