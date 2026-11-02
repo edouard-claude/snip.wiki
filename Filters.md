@@ -167,6 +167,11 @@ never read by the pipeline. There is no `fail` mode.
 
 - `command`: The base command (e.g., `git`, `go`)
 - `subcommand`: The subcommand(s) to match. Accepts a scalar string (`subcommand: "log"`) or a list of exact subcommands (`subcommand: ["install", "add", "i"]`). If omitted, the filter matches every subcommand of the command. An empty string entry matches the bare command invocation, e.g. `subcommand: ["", "install"]` matches `yarn` and `yarn install` without matching `yarn why`
+  Global options a command accepts before its subcommand are skipped for the match and kept at
+  execution time: `git -C ../repo status`, `git --no-pager diff` and `git -c core.pager=cat log` reach
+  the `git-status`, `git-diff` and `git-log` filters, with injected flags placed after the subcommand.
+  The engine knows these options per command (currently `git`); an unknown leading flag fails closed
+  and the command passes through unfiltered
 - `exclude_flags`: Skip this filter if any of these flags are present. Matching is a **prefix** test
   (`strings.HasPrefix`), so `--stat` also excludes `--stat-count=30`
 - `require_flags`: Only apply if all of these flags are present. Same prefix semantics as
