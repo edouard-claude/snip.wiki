@@ -292,6 +292,25 @@ its filter is excluded by flags, the runner's own filter applies when it has one
 through unfiltered. A disabled inner filter passes the command through, the same as running the inner command
 directly.
 
+### npm scripts
+
+`npm test` and `npm run <script>` are resolved through `package.json`: snip reads the script, and when it is a
+single plain command whose tool has a filter, that filter applies to the output.
+
+```bash
+snip npm test              # "test": "vitest run"        -> vitest filter
+snip npm run typecheck     # "typecheck": "tsc --noEmit"  -> tsc filter
+snip npm test -- --coverage   # arguments after -- count as the tool's own
+```
+
+The script runs exactly as typed: snip cannot inject into a command line that lives in `package.json`, so a
+filter whose pipeline expects its injected flags (`git-status`, `pytest`) is skipped and the script passes
+through. An env assignment prefix (`NODE_ENV=test vitest`) and a path-qualified tool
+(`node_modules/.bin/vitest`) are fine. It also fails closed, and the command passes through unfiltered, when
+the script chains several commands (`eslint . && prettier --check .`, since one filter would mangle the other
+tool's lines), uses command substitution, runs a tool snip has no filter for, or when an npm option surrounds
+the script name (`--workspace`, `--prefix`, `--silent`). Only `npm` is resolved this way for now.
+
 ## How the hook works
 
 When `snip init` runs, it registers `snip hook` as a `PreToolUse` hook in Claude Code's `settings.json` (or the equivalent for other agents). No bash script, no `jq` dependency - everything is handled natively in Go.
