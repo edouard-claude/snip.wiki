@@ -22,8 +22,12 @@
 
 ```
 cmd/snip/main.go        # Entry point
-embed.go                # Embedded default filters (go:embed)
+embed.go                # snip.EmbeddedFilters, re-exports filters.FS
 filters/*.yaml          # 132 declarative filter definitions
+filters/embed.go        # Embedded default filters (go:embed), stdlib-only package
+pkg/                    # Public Go API, experimental (see Go Library)
+  filter/               # Load filters, resolve the one for a command line
+  engine/               # Apply a filter's pipeline to a string
 internal/
   cli/                  # CLI routing, flag parsing (15 subcommands)
   config/               # TOML config loading (~/.config/snip/config.toml)
@@ -40,6 +44,8 @@ internal/
   trust/                # SHA-256 trust store for third-party filters
   economics/            # Model pricing tiers, $ savings estimates (snip cc-economics)
   inspect/              # Code quality checks on snip's own Go source
+  pipeline/             # Pure pipeline application (no exec, config or tracking)
+  resolve/              # Command line to filter resolution, shared by the CLI and pkg/filter
   tracking/             # SQLite token tracking (pure Go, no CGO)
   tee/                  # Raw output recovery on failure
   utils/                # Truncate, StripANSI, EstimateTokens, LazyRegex

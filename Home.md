@@ -17,6 +17,7 @@ AI coding agents burn tokens on verbose shell output that adds zero signal. snip
 - [[Filters]] - 132 built-in filters, pipeline actions, custom filters
 - [[Filter DSL Reference]] - Complete YAML schema and 20 action reference
 - [[Configuration]] - TOML config, environment variables
+- [[Go Library]] - Use the filters from a Go program (`pkg/filter`, `pkg/engine`)
 - [[Architecture]] - Design decisions, internals, data flow
 - [[Contributing]] - Development setup, adding filters, conventions
 
